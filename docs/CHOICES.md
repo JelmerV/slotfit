@@ -82,7 +82,7 @@ an edge to save laser time. Repair turns them into closed parts and lists every 
 | `join_tolerance` | 0.05 mm (normal) | gaps below this are closed (and listed) |
 | `max_gap` | 0.5 mm (normal) | gaps up to this are **offered**, never closed without a click: a 0.4 mm gap may be a drawing error or a real design detail |
 | each repair step | on / off | switch a step off when it does harm, e.g. `snap_angles` on a design with deliberately skewed walls |
-| units | `auto` / explicit | the unit guess offers a scale (×25.4, 72/90/96 dpi) when the thickness looks implausible in the file's units |
+| units | `auto` / explicit | the unit guess offers a scale (×25.4, 72/90/96 dpi, or back to mm) when the thickness or the overall size looks implausible in the file's units, and only a scale that makes both plausible |
 | `keep_existing_reliefs` | off / on | on: leave someone else's dogbones alone (and do not adjust those features) |
 
 ### Drawing quality: traced and hand-drawn files
@@ -137,8 +137,10 @@ outside of the box must give.
 | `keep_outside` (default) | outer size; the base line of the fingers moves in | the piece must fit a space (a shelf, a drawer) |
 | `keep_inside` | inner size; the finger tips move out and parts grow | the box must hold something of a fixed size |
 
-Both sides of every joint follow the same rule, so they keep fitting. When a file has finger edges, the summary asks
-this once ("Keep outer size / Keep inner size") and the project file remembers the answer.
+Both sides of every joint follow the same rule, so they keep fitting. If one side of a joint cannot be adjusted (its
+geometry has no room for the move), neither side is, and the problems list says so as an error. When a file has
+finger edges, the summary asks this once ("Keep outer size / Keep inner size") and the project file remembers the
+answer.
 
 <a id="position-links"></a>
 ## 6. Position links
@@ -314,6 +316,11 @@ They live in their own optional module, and online in their own container with n
 keeps the app small, lets `uv tool install slotfit` work with nothing else installed, and keeps a converter crash or
 exploit away from the app and from other visitors' files.
 
+**Several app instances.** Each browser tab talks to one app process over a websocket, so a public site with several
+instances needs a proxy with sticky sessions. Two presets ship in `deploy/`: Traefik with a sticky cookie (recommended)
+and nginx with IP hashing (simpler, but a phone that changes networks loses its session). An instance holds nothing
+worth keeping, so losing one only means a reload.
+
 ## 16. Quick recipes
 
 | You have | Set |
@@ -349,6 +356,9 @@ in a temporary folder with a time limit and a clean environment. That happens ei
 converter worker (`slotfit convert-worker`, with its own Docker image), which a public instance or a computer without
 Inkscape reaches with `--convert-url`. Program paths are set with environment variables, never in a project file, so
 a project file that came with a download cannot run a program.
+
+Files are never trusted. An SVG is cleaned before it is read: scripts, links to other files or websites, and XML
+entity tricks are removed or refused. No format can make slotfit fetch anything, on your computer or online.
 
 OpenCASCADE reads a STEP or IGES file once, and the bodies it finds are cached. Changing the drawing quality, the
 tolerances or the thickness never re-reads the file, and opening it again skips the slow read.

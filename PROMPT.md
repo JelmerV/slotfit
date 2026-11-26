@@ -35,7 +35,9 @@ How to work:
    to skip.
 8. Docker: if `docker info` cannot reach a daemon, start one in the background with `dockerd`. Build both images
    (`Dockerfile` and `Dockerfile.convert`, SPEC §10) and run them with `compose.yaml` (or two `docker run`s on one
-   network) to verify the online mode, including an EPS file imported through the converter worker (SPEC §16).
+   network) to verify the online mode, including an EPS file imported through the converter worker. Then start each
+   proxy preset in `deploy/` with three app instances and run the standard flow through it (SPEC §10, §16); a
+   self-signed certificate is fine for that.
 
 Before you say it is done, verify like a user:
 - run every CLI command of SPEC §2.1 on both samples and on each template, including the exit codes and a

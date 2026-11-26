@@ -1,6 +1,6 @@
 # slotfit — Specification
 
-> **Status:** draft 6 (2026-11-26), complete and ready to build. MIT licence.
+> **Status:** draft 7 (2026-11-26), complete and ready to build. MIT licence.
 >
 > **Illustrated:** [CHOICES.md](CHOICES.md) explains every design and configuration choice with diagrams (`img/`,
 > drawn by `diagrams/make_diagrams.py` from the same formulas as this spec). Where this spec and CHOICES.md differ,
@@ -41,7 +41,8 @@ template ───────────────────────�
 5. **Router-smart corners.** Reliefs that are as small as the joint allows (corner allowance, §7.4) and placed where
    the mating part hides them (§7.5), including invisible reliefs in blind housings.
 6. **Robust output.** Valid closed contours, true arcs where possible, depths on layers, deterministic files, and a
-   check that refuses to call a result good when a slot became narrower than the cutter or two features collided.
+   check that refuses to call a result good when a slot became narrower than the cutter, two features collided or the
+   two sides of a joint no longer match (§6.8).
 7. **Small and extendable.** New feature kinds, corner styles, templates, importers and exporters plug in through
    registries with their own settings models, so the form grows without new UI code — and without growing the
    default form (§1.3).
@@ -161,6 +162,11 @@ A format whose extra or converter is missing still appears in Open and in `slotf
 line what to install, or that a converter worker can do it (`--convert-url`) — never a crash. Raster images are
 refused (§1.2). An `.ai` file starting with `%PDF` is read as PDF, otherwise converted.
 
+**Nothing outside the file.** An importer reads only the bytes it is given, in every mode. It never follows a
+reference to another file or to a URL: SVG `href`s and CSS `url()`, DXF external references and IMAGE files, PDF links
+and external streams. Such references are dropped, or kept as inert pass-through, and counted in the summary.
+XML-based formats (SVG, LightBurn) are parsed with defusedxml (§4.1.2).
+
 #### 4.1.1 DXF
 
 - LINE, ARC, CIRCLE, LWPOLYLINE (with bulges), POLYLINE (2D), SPLINE, ELLIPSE, INSERT (exploded with its transform,
@@ -181,6 +187,18 @@ refused (§1.2). An `.ai` file starting with `%PDF` is read as PDF, otherwise co
   (CSS). The unit guess flags 72 dpi and 90 dpi files.
 - A shape with a stroke is cut geometry; a shape with only a fill is an **engrave** hint (pass-through); `<text>` and
   `<image>` are pass-through. Hidden elements (`display:none`, `visibility:hidden`) are ignored with a warning.
+- **Cleaned before parsing**, in every mode, the same code locally and online. svgelements receives only the cleaned
+  tree, serialised again, never the original bytes:
+  - `.svgz` is decompressed as a stream and refused beyond 100 MB, so a small file cannot unpack into gigabytes.
+  - The XML is parsed with defusedxml. A document type that declares entities (billion laughs, quadratic blow-up), or
+    any external entity, is refused with "this SVG declares XML entities; save it again as plain SVG".
+  - `<script>`, `<foreignObject>`, event attributes (`on…`) and `@import` rules in `<style>` are removed.
+  - Every `href` / `xlink:href` must be a reference within the document (`#id`), or a `data:` URI on an `<image>`. An
+    `<image>` or `<use>` with any other reference is removed; on any other element only the attribute goes. A CSS
+    `url(…)` that does not start with `#` is removed.
+  - Each kind of removal is counted in the summary ("2 external references ignored, 1 script removed").
+- The viewer draws pass-through text from the model, escaped, and a pass-through image only as its outline box. It
+  never inserts markup from a file into the page.
 
 #### 4.1.3 PDF and PDF-based Illustrator
 
@@ -319,10 +337,30 @@ otherwise. In the online deployment it sits on an internal network with no route
 
 #### 4.1.8 For every format
 
-**Unit guess.** After detection (§5.2) `t0` is *plausible* when it lies within max(0.1 mm, 3 %) of a stock thickness
-(§11.3). If it is not, but exactly one of the scales ×25.4 (inch), ×25.4/72, ×25.4/90, ×25.4/96, ×10 (cm) makes it
-plausible, the summary offers "This file is probably in inches: scale ×25.4?" — one click, never automatic; accepting
-sets `units` and re-imports. Not offered for STEP/IGES, whose units are explicit.
+**Unit guess.** It runs after detection (§5.2). It is not offered for STEP/IGES, whose units are explicit. An
+interpretation of the file's units is *plausible* when both of these hold:
+- **thickness:** the design thickness `t0` lies within max(0.1 mm, 3 %) of a stock thickness (§11.3). This test is
+  skipped when no thickness was detected;
+- **size:** the longest side of the bounding box of all cut geometry lies between `size_min` and `size_max` (§11.2,
+  default 5 mm and 3 100 mm, a little more than a 10-foot sheet).
+
+The candidates are the other values of `units` (mm, cm, in, px96, px90, px72), each a scale relative to the unit the
+file was read in. For a file read as mm these are ×10, ×25.4, ×25.4/96, ×25.4/90 and ×25.4/72; for a file that
+declares inches they include ÷25.4.
+- If the file's own interpretation is plausible, nothing is offered.
+- Otherwise, if exactly one candidate is plausible, the summary offers it: "This file is probably in inches: scale
+  ×25.4?". Accepting sets `units` and re-imports. The offer is one click, never automatic.
+- If several candidates are plausible, the notice lists them as choices, none preselected.
+- If none is, a warning says what looks wrong ("this design is 15.2 m wide"; "1.1 mm matches no stock thickness").
+
+The size test is what keeps the guess from false alarms. Take a 600 × 400 mm design with 1 mm slots, which matches no
+stock thickness. On thickness alone it would get an inch offer, since 1 × 25.4 = 25.4 mm is close to 25 mm stock. At
+×25.4 the design would be 15 m wide, so the size test drops the offer. A design declared in inches whose numbers are
+really millimetres gets ÷25.4.
+
+Stock thicknesses only decide whether this offer is made. They never change the design thickness, which is always the
+measured value. The summary names the nearest stock thickness. When two lie within the tolerance (3 mm and 1/8″ =
+3.175 mm), it names both, so the user measures their sheet rather than trusting a label.
 
 **Layer rules.** `layers` is a list of `LayerRule {match, as, depth}`: `match` is a layer-name glob
 (case-insensitive) or a colour (`#rrggbb`, or `aci:N` for DXF colour indices); `as` is `cut | pocket | engrave |
@@ -410,9 +448,9 @@ summary says "found reliefs for a 6.35 mm cutter on 32 corners", and §7 re-adds
 
 Four built-in generators make a design from a few fields instead of a file. Each is a registered `Template` with a
 Pydantic settings model of **at most six visible fields** (the rest Advanced) and returns a `Drawing` with its
-features **already known** (`source: template`, confidence 1). Detection is skipped; everything after it — fit,
-anchor, corners, kerf, checks, export — is the same pipeline as for a file. Changing the template thickness re-runs the
-generator, which is exact. Templates draw slots and mortises exactly `t` wide and tabs and fingers exactly `t` deep
+features and their mates **already known** (`source: template`, confidence 1). Detection is skipped; everything
+after it — fit, anchor, corners, kerf, checks, export — is the same pipeline as for a file. Changing the template
+thickness re-runs the generator, which is exact. Templates draw slots and mortises exactly `t` wide and tabs and fingers exactly `t` deep
 (the design); fit and reliefs are applied by the pipeline like for any file.
 
 | Template | Visible fields | Advanced |
@@ -601,7 +639,8 @@ The safety net for what detection misses or gets wrong, in the viewer (§9.3):
 - **Tag**: click two parallel edges of a part; slotfit offers the kinds that fit what they form (a width between
   facing walls: slot, mortise or housing; a step between parallel lines: tab or notch) and creates the feature with
   `source: manual`, confidence 1, in the group nearest to its measure.
-- **Retag**: on a selected feature, change its kind, turn it off, or edit its position link (pick the edge, k).
+- **Retag**: on a selected feature, change its kind, turn it off, edit its position link (pick the edge, k), or edit
+  its mates: unlink them, or link it to a feature on another part (click it). Joints follow the links (§6.8).
 - **Corner**: mark a concave corner as non-mating (`none` or `fillet`) or force a relief on it.
 
 Manual features and edits are stored in the project file by keys (§5.6), so they survive re-opening the same file; a
@@ -621,7 +660,7 @@ Feature
   axis          direction into the slot / out of the edge, and the reference line
   measured      width or depth as drawn, plus other dimensions for display (slot depth, finger count, screw size)
   position      position link (edge, reference, k, on) or none
-  mate          id of the matching feature on another part, or ""
+  mates         ids of the matching features on other parts (§5.7); empty when there are none
   confidence    0–1
   status        ok | ambiguous | not_adjustable
   enabled       confidence ≥ min_confidence and not switched off by the user
@@ -652,12 +691,14 @@ group on different parts:
 - two `slot`s with equal widths (±0.05 mm) whose depths add up to the height of the other part measured along the
   slot axis (±0.5 mm): a cross-lap;
 - a `tab` and a `mortise` or `housing` whose tab width equals the mortise length (±0.2 mm): for parts with several
-  tabs, the tab pattern (count and spacing ±0.2 mm) must match a row of mortises;
+  tabs, the tab pattern (count and spacing ±0.2 mm) must match a row of mortises, and the tab edge is linked to each
+  mortise of the row;
 - two `finger_edge`s of equal length (±0.2 mm) whose finger boundaries coincide and whose patterns are inverse;
 - a `captive_nut` and a round hole of the same screw size on another part, when the counts per part pair match.
 
-Mates are stored as pairs: hovering one highlights the other; §6.6 shortens a mate's tab; §7.5 checks a mate's
-shoulder.
+Mates are stored as links in both directions, and a feature can have several. Hovering a feature highlights its
+mates; §6.6 shortens a mate's tab; §6.8 adjusts linked features together as a joint; §7.5 checks a mate's shoulder. A
+link made or removed by hand (§5.5) is stored as the feature's `mate` override (§11.4).
 
 ## 6. Adjustment
 
@@ -759,7 +800,7 @@ pocket, part B's tab stops in it, and nothing shows on A's other face.
   of §7.5.
 - If the feature has a mate (§5.7), the mate's tab depth becomes `depth − machine.bottom_clearance` (default 0.2 mm, so
   the shoulder seats before the tab bottoms out), moving its outer line. Without a mate, the report says "shorten the
-  tab that enters P2.mortise.1 to 5.8 mm" and the check warns until the user tags the mate.
+  tab that enters P2.mortise.1 to 5.8 mm" and the check warns until the user links the mate (§5.5).
 - Housings that are pockets in the input keep their depth unless `features[].depth_rule: fraction` is set, which keeps
   depth / own sheet thickness constant.
 
@@ -798,6 +839,24 @@ along that segment's normal (position links, blind tabs and captive nuts too). R
    names the feature.
 
 Untouched segments stay exactly as drawn and arcs stay arcs.
+
+**Joints adjust together.** Mate links (§5.7) connect features into **joints**: a cross-lap pair, a finger edge and
+its partner, a tab edge and its row of mortises, a captive nut and its screw hole. Like a transaction, a joint is
+adjusted as a whole or not at all, so the two sides of a joint never end up cut for different sheets:
+
+- Before regeneration, a joint is left out entirely when any of its features is disabled, `ambiguous` or
+  `not_adjustable`: none of its features asks for a move. When the user switches a feature off, its override form
+  names the mates that stay with it.
+- When a feature fails during regeneration (a conflict in step 1, or step 4), every feature of its joint withdraws its
+  moves and keeps its original geometry. A withdrawn feature asks its segments to stay where they are. That can put a
+  feature sharing one of those segments into conflict, and then that feature's joint is withdrawn too. The withdrawn
+  set only grows, so this ends. The chunks of every part it touched run again (§12.4).
+- A rolled-back joint is an error (§7.8) that lists every feature of the joint and why: "P2.slot.1 and P5.slot.3 kept
+  their 3.0 mm geometry because a wall of P5.slot.3 is shorter than the move: they will not fit 4 mm sheet". A joint
+  left out because the user switched a feature off is a warning, listed with the skipped features.
+- A feature without a mate cannot be protected this way. When a failed or skipped feature has no mate, the problem
+  says that its partner on another part may have been adjusted, and offers to link it (§5.5). Template features
+  always have their mates (§4.5).
 
 ## 7. Manufacturing
 
@@ -905,7 +964,8 @@ engrave layer, cap height as requested. Unsupported characters are left as gaps.
 Run on every result, shown in the problems list and the viewer, and written to the report. **E** = error (§2.1 exit
 code 1), **W** = warning.
 
-- E: a contour is invalid or open after adjustment; a conflict (§6.8);
+- E: a contour is invalid or open after adjustment; a conflict or a regeneration failure (§6.8), with every feature
+  of its joint that was rolled back with it;
 - E: two features of a part overlap; W: they come closer than `min_web` (default max(1.5 mm, 0.5 × target));
 - W: a feature closer to the outer edge than `min_web` (linked features at k = 0.5 exempt);
 - W: parts that did not overlap on input now overlap (they grew); the report suggests `one_file_per_part`;
@@ -915,7 +975,8 @@ code 1), **W** = warning.
 - blind housings — E: depth not below the own sheet thickness minus 1.5 mm; W: the mate's tab not shortened (no mate);
   W: hidden reliefs not covered by the mate's shoulder;
 - captive nuts — E: the cross-cut leaves the part; W: it comes closer than `min_web` to the edge;
-- W: every feature skipped (`ambiguous`, `not_adjustable`, disabled) and every position link left off;
+- W: every feature skipped (`ambiguous`, `not_adjustable`, disabled), with the mates left out with it (§6.8); W: a
+  failed or skipped feature without a mate (its partner may have been adjusted); W: every position link left off;
 - E: the result does not have the same number of parts, holes, pockets and loose chains as the input.
 
 Checks that compare features or parts with each other (overlaps, `min_web`, parts that now overlap) query a spatial
@@ -998,7 +1059,7 @@ loose magenta `#c026d3` with end markers, original ghost light grey dashed.
 - Server-rendered SVG (a pure function `render(result, options) -> str`), each feature, corner and problem a group
   with a `data-id`. The JS component does pan/zoom (wheel, drag, pinch) and reports hover/click ids back.
   Re-renders replace the drawing without losing the view.
-- **Hover** a feature: a tooltip ("Slot · 3.02 → 4.10 mm wide · 22 mm deep · centre · confidence 0.95") and its mate
+- **Hover** a feature: a tooltip ("Slot · 3.02 → 4.10 mm wide · 22 mm deep · centre · confidence 0.95") and its mates
   highlighted.
 - **Select** a feature: the left panel shows its override form (enabled, anchor, own clearance, corners, Blind and
   depth for routers, position link, screw size and length for captive nuts), and the viewer shows its dimensions
@@ -1037,7 +1098,7 @@ slotfit is local first, built to online rules from the start, so a public instan
 | State | per browser tab | per browser tab; nothing global, nothing shared between visitors |
 | Kept | while the tab is open | uploads and results deleted when the tab closes or after `--session-ttl` (1 h) |
 | Limits | none | `--max-upload` 10 MB, 100 000 segments, `--job-timeout` 10 s per step, `--max-jobs` 4 per instance (more wait in a queue with a notice) |
-| Preferences | browser storage (last process, tool, material, allowance) | the same |
+| Preferences | the browser's own `localStorage` (last process, tool, material, allowance), never server-side storage | the same, so any instance can serve any visitor |
 | Converter formats | programs on this computer, sandboxed; or a converter worker (`--convert-url`) | only through the converter worker; the app never starts a program |
 | Cache (STEP records, conversions) | session memory, and on disk in the user cache folder | the session's memory, deleted with it |
 
@@ -1050,6 +1111,8 @@ slotfit is local first, built to online rules from the start, so a public instan
   topology pass and the converter backends run only there, never in the GUI's process.
 - Online: a short privacy note on the page (files are processed in memory, deleted with the session, never logged);
   logs hold no file contents or names. A `/health` endpoint returns `ok`.
+- Uploads go through the same importers as local files. Their safety rules (nothing outside the file, cleaned SVG,
+  size limits; §4.1, §4.1.2) hold locally and online alike.
 - Two Docker images ship with v1, so the public app stays small and the programs that parse untrusted files run
   apart from it:
   - `Dockerfile`, the app: python:3.14-slim, uv, the `step` extra, plus the shared libraries its wheel loads (the build
@@ -1062,8 +1125,26 @@ slotfit is local first, built to online rules from the start, so a public instan
     a temporary `/tmp`, all capabilities dropped, `no-new-privileges`, a 1 GB memory limit, and a `--timeout` equal to
     the app's `--job-timeout` × 3.
   - The app also runs without the worker; then the converter formats are listed as unavailable.
-  NiceGUI uses websockets, so several app instances need sticky sessions (documented in the README). Workers are
-  stateless and can be scaled freely.
+- **Several app instances.** A tab's state lives in the process that served its page, and NiceGUI talks to the tab
+  over a websocket. Every request of a tab (the page, the websocket and its uploads) must therefore reach the same
+  instance: sticky sessions. That is the price of one simple process per tab. Two ready presets in `deploy/` pay it,
+  and the README's deployment section explains both:
+  - `deploy/compose.traefik.yaml` (recommended) is an override for `compose.yaml`. It adds a Traefik service (pinned
+    version) in front of the app. Stickiness is by cookie (`slotfit_lb`, HttpOnly, Secure, SameSite=Lax); Traefik
+    passes websocket upgrades by default. HTTPS comes from an ACME resolver (`SLOTFIT_DOMAIN`, `SLOTFIT_ACME_EMAIL`),
+    HTTP is redirected to HTTPS, and the app no longer publishes its own port. Run it with
+    `docker compose -f compose.yaml -f deploy/compose.traefik.yaml up --scale app=3`.
+  - `deploy/nginx.conf`, with `deploy/compose.nginx.yaml` that runs it, is for sites that already use nginx:
+    - an upstream with `ip_hash` (open-source nginx has no sticky cookie);
+    - `proxy_http_version 1.1`, with the `Upgrade` and `Connection` headers set from a `map`;
+    - the `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` headers;
+    - `client_max_body_size` above `--max-upload`, and read timeouts longer than the websocket ping interval;
+    - TLS with certificate paths to fill in.
+    Its limit is stated in the file's comments and in the README: a visitor whose IP address changes mid-session (a
+    phone moving between networks) lands on another instance and loses the session.
+  - Instances are disposable. A tab whose instance stops, or that lands on another instance, shows "This session has
+    ended — reload to start again"; nothing was stored. Converter workers are stateless and scale freely behind
+    their compose service name.
 
 ## 11. Configuration
 
@@ -1089,6 +1170,7 @@ features:
   - {key: 5b1e0c7a, enabled: false}              # a decorative cut-out that looked like a slot
   - {key: 77a0d2f1, blind: true, depth: 9}
   - {key: 1c93aa04, position: {mode: manual, edge: 3, reference: centre, k: 0.5}}
+  - {key: 3e9d01b2, mate: c41f7a90}              # a tab edge linked by hand to the mortise it enters
 manual:
   - {kind: slot, edges: [a81f2c03, 0b7d1144]}
 corners:
@@ -1118,6 +1200,7 @@ If `source.sha256` does not match the opened file, a warning says so and overrid
 | `match_tolerance` | max(0.1, 3 %) | max(0.15, 5 %) | max(0.3, 10 %) | max(0.5, 15 %) | a measure belongs to a group [mm, % of design] |
 
 Not part of the presets: `thickness_min` 0.8 and `thickness_max` 30 [mm] (plausible sheet thicknesses),
+`size_min` 5 and `size_max` 3 100 [mm] (plausible longest side of a whole design, for the unit guess, §4.1.8),
 `min_confidence` 0.5 (below this a feature or link starts off), `lead_in_max` 1.5 [mm] (longest slot lead-in skipped
 by matching).
 
@@ -1178,8 +1261,10 @@ hardware: [ … ]        # Screw {size: M3, clearance: 3.4, nut_af: 5.5, nut_t: 
 
 `FeatureOverride {key: "", enabled: true, width_anchor: group, depth_anchor: group, own_clearance: false,
 clearance: 0.0, corners: group, blind: false, depth: 0.0, depth_rule: fixed, position: {mode: auto, edge: 0,
-reference: centre, k: 1.0}, screw: auto, screw_length: 0.0, keep: screw_length}` — `group` / `auto` / `0` mean
-"follow the group or detection"; `position.mode`: auto | off | manual; `depth_rule`: fixed | fraction.
+reference: centre, k: 1.0}, screw: auto, screw_length: 0.0, keep: screw_length, mate: auto}` — `group` / `auto` /
+`0` mean "follow the group or detection"; `position.mode`: auto | off | manual; `depth_rule`: fixed | fraction;
+`mate`: auto (as detected) | none (no mate links) | the key of a feature on another part (replaces the detected links
+with a link to that feature; links work both ways, §5.7).
 
 ### 11.5 Host settings (not in the project file)
 
@@ -1208,6 +1293,7 @@ src/slotfit/
   exporters/  forms/  gui/
   convert/ (backend, programs, importers, worker)   optional; the only code that runs external programs (§4.1.7)
   samples/  box-3mm.svg  egg-crate-3mm.dxf
+deploy/  compose.traefik.yaml  compose.nginx.yaml  nginx.conf          proxy presets for several app instances (§10)
 tests/  (one test module per module; tests/corpus/ with a README; tests/make_samples.py; tests/golden/;
         tests/fixtures/ with a writer per format for the fixtures of §13)
 docs/   SPEC.md  CHOICES.md  img/  diagrams/  ARCHITECTURE.md  DECISIONS.md  PROGRESS.md
@@ -1251,8 +1337,8 @@ then the stages after it run too. Every stage is a pure function of its inputs, 
 | flatten (STEP/IGES) | `import.flat_angle`, `import.flat_distance`, `import.part_spacing` |
 | classify | `layers` |
 | repair, parts | `repair`; the repair tolerances `min_segment`, `dedupe_distance`, `straighten_tolerance`, `arc_fit_tolerance`, `angle_snap`, `join_tolerance`, `max_gap` |
-| detect | `detect`, `manual`, `stock`, `hardware`, `groups[].design` and `design_gap`; the matching tolerances `parallel_tolerance`, `cluster_bandwidth`, `match_tolerance`, `thickness_min`, `thickness_max`, `min_confidence`, `lead_in_max` |
-| apply, per part chunk (§12.4) | the rest of `groups`, `parts`, `machine`, `features`, `corners`, `hardware` |
+| detect (with the unit guess) | `detect`, `manual`, `stock`, `hardware`, `groups[].design` and `design_gap`, `size_min`, `size_max`; the matching tolerances `parallel_tolerance`, `cluster_bandwidth`, `match_tolerance`, `thickness_min`, `thickness_max`, `min_confidence`, `lead_in_max` |
+| apply, per part chunk (§12.4) | the rest of `groups`, `parts`, `machine`, `features` (`mate` included: it changes joints, not detection), `corners`, `hardware` |
 | render, export | the viewer toggles; `export` |
 
 `quality` changes tolerances, not stages. It re-runs repair and what follows when a tolerance it sets changes. It
@@ -1296,9 +1382,10 @@ Cost grows about linearly with the number of segments, never with its square. Th
   and it is the only one that crosses parts (a blind housing shortens its mate's tab, §6.6). Then the moves are grouped
   by part, and each part is a **chunk**: regenerate → corners → kerf → the part's own checks. A chunk reads nothing
   outside its part and its moves. Its result is cached by a digest of its input (the part's contours, its edge moves,
-  and the settings it uses), so an edit re-runs only the chunks whose input changed. The checks across parts run after
-  the chunks. In v1 the chunks run one after another; they share nothing, so a later version can run them in
-  parallel.
+  and the settings it uses), so an edit re-runs only the chunks whose input changed. A feature that fails in its
+  chunk rolls back its joint (§6.8), which can withdraw moves on other parts; those parts' chunks run again, until no
+  feature fails. The checks across parts run after the chunks. In v1 the chunks run one after another; they share
+  nothing, so a later version can run them in parallel.
 - **Spatial indexes, never all pairs:** for chaining (§4.2), for kerf's self-intersection test (§7.6), and for the
   checks between features and between parts (§7.8).
 - **Stage cache** (§12.1): a setting re-runs only its own stage and the ones after it. A STEP/IGES file's topology
@@ -1346,9 +1433,9 @@ has 20 000 segments, with kerf on. They check that:
   deleted. The worker runs the same stand-in behind `slotfit convert-worker` on a free port. Its tests cover a round
   trip, every error answer, the token, the size limit, and a client result byte-identical to the local backend's.
   With the programs installed, EPS, WMF and EMF fixtures exported from a template SVG by Inkscape (export needs no
-  display) must import to the same geometry, EPS through Ghostscript and WMF/EMF through Inkscape. A real CorelDRAW file and
-  a DWG file cannot be generated with open tools: `tests/fixtures/external/` runs any `.cdr`/`.dwg` placed there with
-  an expectation file, like the corpus.
+  display) must import to the same geometry, EPS through Ghostscript and WMF/EMF through Inkscape. A real CorelDRAW
+  file and a DWG file cannot be generated with open tools: `tests/fixtures/external/` runs any `.cdr`/`.dwg` placed
+  there with an expectation file, like the corpus.
 - **Environment-dependent tests** are marked `needs_inkscape`, `needs_ghostscript`, `needs_step`, `needs_dwg2dxf` and
   skip **only** when that program or extra is missing — that is not weakening a test. The full CI job installs
   Inkscape, Xvfb, Ghostscript and the `step` extra, so they run there.
@@ -1364,6 +1451,21 @@ has 20 000 segments, with kerf on. They check that:
   says.
 - **Blind and nuts.** A `tab_box` whose wall mortises are made blind shortens every mated bottom tab; an M3 `tab_box`
   re-fitted keeps the screw length reaching the nut.
+- **Joints.** An `egg_crate` strip edited so that two of its slots are 0.3 mm apart is re-fitted 1 mm thicker, so the
+  web between the slots would flip. The failing slots and every mate of theirs keep their original geometry; the
+  error lists each joint; and `fit` exits 1. Switching off one feature of a mated pair leaves its mate unchanged, with
+  a warning. `mate: none` lets the other feature adjust alone. Every template feature has its mates, and the template
+  oracle never rolls a joint back.
+- **Hostile files.** The fixtures are SVGs with a billion-laughs DTD, an external entity, `<image>`, `<use>` and CSS
+  `url()` pointing at `http://` and `file://` URLs, `<script>`, `<foreignObject>`, an `on…` attribute and an `.svgz`
+  bomb, plus a LightBurn file with an entity bomb and a DXF with an external reference. Each is refused with its
+  message or imports with the references counted. Meanwhile a guard fails any socket connection, and any file open
+  outside the test's input, so a test shows that nothing is fetched. The viewer's SVG of these files contains no
+  script, event attribute or external reference.
+- **Unit guess.** Fixtures: the messiness fixtures in inches and at 72/90/96 dpi (one offer each); a mm design declared
+  as inches (offer ÷25.4); a 600 × 400 mm design with 1 mm slots (no inch offer, since at ×25.4 it would be 15 m
+  wide); a design whose thickness is between 3 mm and 1/8″ (no offer; both stock sizes named); and a STEP file
+  (never offered).
 - **CLI.** Every command and exit code; `fit` output names; the input never overwritten; the same run twice gives
   byte-identical files; GUI export and CLI `fit` give byte-identical files for the same project.
 - **Real files.** `tests/corpus/` runs every file present there against an expectation file next to it
@@ -1398,18 +1500,21 @@ Build in this order; tests, ruff and mypy green after each; commit after each wi
 it in `docs/PROGRESS.md`. The CLI works from milestone 8.
 
 1. Repo skeleton: `pyproject.toml`, uv lock, CI (the core and full jobs, §13), LICENSE, README stub,
-   `docs/ARCHITECTURE.md`, `DECISIONS.md`, `PROGRESS.md`; `settings` models (§11.4) with YAML round-trip tests; the `forms` package with its tests.
+   `docs/ARCHITECTURE.md`, `DECISIONS.md`, `PROGRESS.md`; `settings` models (§11.4) with YAML round-trip tests; the
+   `forms` package with its tests.
 2. `geom` (lines, arcs, bulges, intersections, offsets); `font`; the four templates (§4.6) with SVG/DXF export of a
    plain drawing; `tests/make_samples.py` and the samples.
 3. DXF import (all entity types, blocks, units, depth layers), `RawDrawing`.
 4. Repair steps with the quality presets, straightening, dominant directions and corner joining; part building; the
    messiness and hand-drawn fixtures; the hand-drawn offer.
-5. SVG import, units and the unit guess.
+5. SVG import with its cleaning (§4.1.2), units, and the unit guess with its thickness and size tests (§4.1.8); the
+   hostile-file and unit-guess fixtures.
 6. More formats: PDF/AI, HPGL, LightBurn, STEP/IGES flat bodies (extra `step`) with the topology pass and its cache
    (§4.1.6); the `convert` module with the sandboxed local backend (§4.1.7) for Inkscape (CorelDRAW, WMF/EMF),
    Ghostscript (EPS/PS, old AI) and `dwg2dxf` (DWG); the import-boundary test; `slotfit formats`; the format fixtures.
 7. Detection: measures, clustering, groups, the seven detectors, position links, confidence, mates, ids and keys.
-8. Adjustment (§6.8) with wall squaring and position links passing the template oracle; layer templates;
+8. Adjustment (§6.8) with wall squaring, position links and joint rollback, passing the template oracle and the joint
+   tests; layer templates;
    `slotfit inspect`, `fit`, `new`.
 9. Corner styles with allowance and matchers, `auto` placement, kerf, checks, report, compare SVG; the part chunks,
    the spatial indexes and the performance tests (§12.4).
@@ -1417,8 +1522,8 @@ it in `docs/PROGRESS.md`. The CLI works from milestone 8.
 11. Project files with overrides, tags and keys; `--project`.
 12. GUI: layout, viewer, forms, live preview, tag mode, templates, export dialog, samples, the standard-flow test.
 13. Online mode (the session `Files`, limits, session cleanup, `/health`); the converter worker (`slotfit
-    convert-worker`, `--convert-url`); `Dockerfile`, `Dockerfile.convert` and `compose.yaml`; coupon, per-part
-    exporter.
+    convert-worker`, `--convert-url`); `Dockerfile`, `Dockerfile.convert` and `compose.yaml`; the proxy presets in
+    `deploy/`; coupon, per-part exporter.
 14. Finish: README (what it is, install with `uv` and nothing else, the optional converter programs or worker for
     CorelDRAW, EPS, WMF/EMF and DWG, quickstart for GUI and CLI, screenshots of the page with a sample
     made with Playwright, the safety and privacy notes, how to add corpus files), `CHANGELOG.md`, version 0.1.0 in
@@ -1441,6 +1546,9 @@ automatic through-to-blind conversion of a whole design, more templates only by 
 - The online mode passes its limit and isolation tests. Both Docker images build, and `compose.yaml` runs them with a
   converter format (EPS) imported through the worker. If Docker is not available in the build environment, the files
   are written and the README says they were not built there.
+- Both proxy presets in `deploy/` start with three app instances and the converter worker, and `nginx -t` accepts
+  `nginx.conf`. Through each preset, the standard GUI flow passes ten times in a row in Playwright. Without sticky
+  sessions it would fail about two times in three.
 - The performance targets of §12.4 hold at 5 000 and 50 000 segments.
 - The quality bar of §13 holds.
 
@@ -1475,6 +1583,14 @@ automatic through-to-blind conversion of a whole design, more templates only by 
   records are cached by file hash; nothing after the pass calls OCP (§4.1.6).
 - **Scaling:** apply runs in part chunks with a digest cache, and every pairwise test uses a spatial index, so cost
   grows linearly up to 50 000 segments (§7.6, §12.4).
+- **Joints adjust together:** mated features form joints that adjust as a whole or roll back together. A rolled-back
+  joint is an error, so a result whose two sides of a joint do not match is never reported as good (§6.8, §7.8).
+- **Untrusted files:** importers never follow references outside the file. SVG is parsed with defusedxml and cleaned
+  before svgelements sees it, the same way locally and online (§4.1, §4.1.2).
+- **Unit guess:** a unit interpretation must make both the thickness and the overall size plausible; offers stay one
+  click, never automatic (§4.1.8).
+- **Several online instances:** per-tab state on one instance means sticky sessions. Presets for Traefik (cookie, the
+  recommended one) and nginx (IP hash) ship in `deploy/`, and preferences stay in the browser (§10).
 - **Imperfect drawings:** one *Drawing quality* field with four presets sets all repair and matching tolerances;
   straightening, dominant-direction squaring, corner joining and wall squaring make traced and hand-drawn files
   processable (§4.2).
