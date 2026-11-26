@@ -19,8 +19,8 @@ How to work:
    detail open, choose the simplest option that keeps every stated rule, write one line in docs/DECISIONS.md, and
    go on. If you find a real contradiction in the spec, resolve it the same way and say so in DECISIONS.md.
 3. Never make a test pass by weakening it: no skips (other than the environment skips of point 7), xfails,
-   loosened tolerances or deleted assertions. If a
-   rule of the spec cannot be met, keep the failing test, log why in DECISIONS.md and report it at the end.
+   loosened tolerances or deleted assertions. If a rule of the spec cannot be met, keep the failing test, log why in
+   DECISIONS.md and report it at the end.
 4. Keep docs/PROGRESS.md current enough that a new session can resume from it alone: done milestones, the next
    one, any half-finished item, and the commands to check the state.
 5. Do not change docs/SPEC.md, docs/CHOICES.md, docs/img/ or docs/diagrams/, except to fix a contradiction you
@@ -29,15 +29,15 @@ How to work:
    every later milestone.
 7. Install what the environment allows so the environment-dependent tests run instead of skipping:
    `uv sync --extra step`, and Inkscape, Xvfb, Ghostscript and LibreDWG's dwg2dxf from the system package manager.
-   Tests marked needs_inkscape / needs_step / needs_dwg2dxf may skip only when that program or extra is truly
-   unavailable; say which ones skipped in the final report. In a cloud session: `apt-get update && apt-get
-   install -y inkscape ghostscript xvfb xauth` works; dwg2dxf is not packaged for Ubuntu, so its tests are expected
-   to skip.
+   Tests marked needs_inkscape / needs_ghostscript / needs_step / needs_dwg2dxf may skip only when that program or
+   extra is truly unavailable; say which ones skipped in the final report. In a cloud session: `apt-get update &&
+   apt-get install -y inkscape ghostscript xvfb xauth` works; dwg2dxf is not packaged for Ubuntu, so its tests are
+   expected to skip.
 8. Docker: if `docker info` cannot reach a daemon, start one in the background with `dockerd`. Build both images
    (`Dockerfile` and `Dockerfile.convert`, SPEC §10) and run them with `compose.yaml` (or two `docker run`s on one
    network) to verify the online mode, including an EPS file imported through the converter worker. Then start each
-   proxy preset in `deploy/` with three app instances and run the standard flow through it (SPEC §10, §16); a
-   self-signed certificate is fine for that.
+   proxy preset in `deploy/` with three app instances and run the standard flow through it (SPEC §10, §16) with a
+   self-signed certificate. If no Docker daemon can run here, follow the fallback of SPEC §16 and say so.
 
 Before you say it is done, verify like a user:
 - run every CLI command of SPEC §2.1 on both samples and on each template, including the exit codes and a

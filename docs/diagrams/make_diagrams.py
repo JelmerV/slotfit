@@ -308,7 +308,7 @@ def legend(c: Canvas, x: float, y: float, items: list[tuple[str, str]]) -> None:
 def pipeline() -> None:
     c = Canvas(1180, 250)
     steps = [
-        ("Import", "DXF, SVG; units;\nlayers, depths"),
+        ("Import", "DXF, SVG, PDF, …;\nunits, layers, depths"),
         ("Repair", "gaps, double lines,\nsplines, shared edges"),
         ("Parts", "closed contours,\nholes, pockets"),
         ("Detect", "thickness t₀,\nfeatures, links, mates"),
@@ -389,7 +389,7 @@ def thickness_histogram() -> None:
         1.6: (0, 2),
         2.2: (1, 0),
         2.85: (22, 0),
-        3.0: (2, 24),
+        3.0: (0, 24),
         4.5: (1, 1),
         6.0: (4, 0),
         7.2: (0, 1),
@@ -403,7 +403,7 @@ def thickness_histogram() -> None:
         c.line((X(v), y0), (X(v), y0 + 5), INK)
         c.text(X(v), y0 + 22, f"{v} mm", 12, color=MUTED)
     c.rect(X(2.7), 40, X(3.15) - X(2.7), y0 - 40, "none", OK, 6, 1.6, "6 4")
-    c.text(X(3.25), 70, "cluster t₀ = 3.0 mm: 48 measures,", 13, "start", OK, "bold")
+    c.text(X(3.25), 70, "cluster t₀ = 3.0 mm: 46 measures,", 13, "start", OK, "bold")
     c.text(X(3.25), 88, "slots (2.85) and fingers (3.00) together", 13, "start", OK)
     c.text(X(3.25), 106, "→ built-in fit −0.15 mm reported", 13, "start", OK)
     c.text(X(6.0), y0 - 40, "6 mm: 4 — offered as an alternative", 12, "middle", MUTED)
@@ -730,9 +730,9 @@ def captive_nut() -> None:
     for i, (t, name) in enumerate([(4.0, "drawn for 4 mm"), (6.0, "re-fitted for 6 mm")]):
         fr = Frame(c, 110 + i * 470, 370, k)
         edge = 24.0  # A's edge; B lies on it, the screw comes down through B into A
-        nut_y = edge - (screw_len - t - 4)
+        nut_y = edge - (screw_len - t - 2)  # SPEC §4.6: nut centre screw_length − t − 2 from the mouth
         slot = opening(15 - clear / 2, nut_y - 3, 15 + clear / 2, 40, {}, 0, 0)
-        cross = opening(15 - nut_w / 2 - 0.3, nut_y - nut_t / 2, 15 + nut_w / 2 + 0.3, nut_y + nut_t / 2, {}, 0, 0)
+        cross = opening(15 - nut_w / 2 - 0.1, nut_y - nut_t / 2 - 0.1, 15 + nut_w / 2 + 0.1, nut_y + nut_t / 2 + 0.1, {}, 0, 0)
         part(fr, 0, 0, 30, edge, [slot, cross])
         fr.box(0, edge, 30, edge + t, fill=MATE, stroke=MATE, opacity=0.25, width=1.2)
         fr.box(15 - nut_w / 2, nut_y - nut_t / 2, 15 + nut_w / 2, nut_y + nut_t / 2, fill="#6b7280", stroke=INK, width=1)
@@ -742,12 +742,12 @@ def captive_nut() -> None:
         fr.text((32, nut_y), "nut", dy=5, size=12, anchor="start", color=INK)
         fr.text((32, 4), "A", dy=5, size=14, anchor="start", color=MAT_EDGE, weight="bold")
         if i == 1:
-            old_y = edge - (screw_len - 4.0 - 4)
+            old_y = edge - (screw_len - 4.0 - 2)
             fr.box(
-                15 - nut_w / 2 - 0.3,
-                old_y - nut_t / 2,
-                15 + nut_w / 2 + 0.3,
-                old_y + nut_t / 2,
+                15 - nut_w / 2 - 0.1,
+                old_y - nut_t / 2 - 0.1,
+                15 + nut_w / 2 + 0.1,
+                old_y + nut_t / 2 + 0.1,
                 fill="none",
                 stroke=OLD,
                 dash="4 3",
@@ -796,7 +796,7 @@ def ui_layout() -> None:
         ("① File", ["6 parts · mm · Drawing quality normal ▾", "Cleaned: 37 double lines,", "4 gaps ≤ 0.08 mm"]),
         ("② Design thickness", ["3.0 mm (48 features)  ✓", "also 6.0 mm (4)"]),
         ("③ Your sheet", ["Thickness   4.0 mm", "Fit   snug ▾", "Keep   outer size ▾"]),
-        ("④ Machine", ["Router ▾   Ø 6 mm", "Corners   auto ▾", "Allowance 0.2 → gap 0.23", "▸ Advanced"]),
+        ("④ Machine", ["Router ▾   Ø 6 mm", "Corners   auto ▾", "Allowance 0.2 → gap 0.75", "▸ Advanced"]),
     ]
     y = 86
     for title, lines in steps:

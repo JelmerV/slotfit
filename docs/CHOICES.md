@@ -21,7 +21,7 @@ design as drawn · orange = what slotfit moved or added · red = material a cutt
 | 5 | [Depth anchor](#5-depth-anchor) | `depth_anchor` | `keep_outside`, asked once |
 | 6 | [Position links](#position-links) | `features[].position` | detected |
 | 7 | [Fit and kerf](#7-fit-and-kerf) | `fit`, `clearance`, `kerf` | `snug`, kerf 0 |
-| 8 | [Relief shape and corner allowance](#8-relief-shape-and-corner-allowance) | `corners`, `corner_allowance` | `auto`, by material |
+| 8 | [Relief shape and corner allowance](#8-relief-shape-and-corner-allowance) | `corners`, `corner_allowance` | by process, by material |
 | 9 | [Where reliefs go: `auto`](#9-where-reliefs-go-corners-auto) | `corners: auto` | router |
 | 10 | [Blind housings](#10-blind-housings) | `features[].blind`, `depth` | off |
 | 11 | [Captive nuts](#11-captive-nuts) | `keep`, screw size | `screw_length` |
@@ -57,8 +57,8 @@ every such measure and clusters them:
 ![Thickness estimate](img/thickness-estimate.svg)
 
 - The cluster where gaps *and* steps agree is almost certainly the material thickness, so it wins.
-- Slots slightly narrower than the fingers (2.85 vs 3.00) are one cluster: the design had a press fit built in, and
-  the summary says so.
+- Slots slightly narrower than the fingers (2.85 vs 3.00) are paired into one cluster: the design had a press fit
+  built in, and the summary says so.
 - Other clusters are offered as alternatives, or as extra **thickness groups** for designs that mix sheets. A slot
   measures the sheet that *enters* it, so groups are named by sheet ("6 mm sheet"), not by part.
 
@@ -67,7 +67,7 @@ every such measure and clusters them:
 | accept the estimate (default) | nearly always |
 | pick an alternative | a design with few joints, where a decorative pattern outvotes them |
 | type a value | the file has no detectable features; then tag them (§14) |
-| `match_tolerance`, `thickness_range` (Advanced) | very sloppy files, or unusual stock (< 0.8 or > 30 mm) |
+| `match_tolerance`, `thickness_min` / `thickness_max` (Advanced) | very sloppy files, or unusual stock (< 0.8 or > 30 mm) |
 
 ## 3. Cleaning up a file
 
@@ -232,7 +232,7 @@ other face — with end-wall T-bones under the shoulders, the reliefs are invisi
 | Choice | Default | Notes |
 |---|---|---|
 | Blind (per mortise or slot) | off | router only; a downloaded laser design stays through-cut unless you ask |
-| `depth` | ½ × target | at most target − 1.5 mm |
+| `depth` | ½ × the target of the part's own sheet | more than that target − 1.5 mm is an error |
 | `bottom_clearance` | 0.2 mm | the mating tab is made this much shorter than the pocket, so the shoulder seats first |
 | mate's tab | shortened automatically | when the mate is known; otherwise the report names the tab to shorten and the check reminds you |
 
@@ -245,7 +245,8 @@ The pocket goes to its own depth layer (§13), so the CAM knows to pocket it rat
 The T-slot screw joint of laser boxes. When the sheet the screw passes through gets thicker, the nut's cross-cut moves
 toward the edge by the same amount, so the **same screw** still reaches the nut (`keep: screw_length`, default);
 `keep: nut_position` keeps the cut where it is (and you buy longer screws). The screw hole in the other part follows
-its position link (1.5 t in for a raised bottom, t/2 for a flush joint). Advanced: change the screw size (M2.5–M6, from an editable table) or the screw length.
+its position link (1.5 t in for a raised bottom, t/2 for a flush joint). Advanced: change the screw size (M2.5–M6,
+from an editable table) or the screw length.
 
 With a 6 mm router cutter the nut's cross-cut (2.4 mm wide for M3) cannot be cut; the check says so. Captive nuts are
 mostly a laser feature.
@@ -279,12 +280,13 @@ DXF and SVG carry no depth, so pockets go on **layers named by a template**:
 
 | Preset | Through cuts | Pockets | Engraving | Default for |
 |---|---|---|---|---|
-| `cam` | `OUTLINE`, `CUT_IN` | `POCKET_Z{depth}` | `ENGRAVE` | routers; also per-part files (`--format part-dxf`) |
+| `cam` | `OUTLINE`, `CUT_IN` | `POCKET_Z{depth}` | `ENGRAVE` | routers |
 | `simple` | `CUT` | `POCKET_{depth}MM` | `ENGRAVE` | lasers and `none` |
-| `custom` | your template, with `{kind}`, `{depth}`, `{part}` | | | |
+| `custom` | your template per kind, with `{depth}` and `{part}` | | | |
 
 SVG gets one Inkscape-style layer group per layer and one colour per layer (red cut, blue engrave, a fixed sequence for
-pocket depths), listed in the report. Presets for specific CAM programs are added once their import conventions are
+pocket depths), listed in the report. `--per-part` writes one file per part, each moved to the origin, for CAM and
+nesting software. Presets for specific CAM programs are added once their import conventions are
 verified; they are only templates.
 
 ## 14. The page

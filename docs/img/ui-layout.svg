@@ -21,7 +21,7 @@
 <text x='26' y='344' font-size='14' text-anchor='start' fill='#ea580c' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>④ Machine</text>
 <text x='40' y='364' font-size='12' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Router ▾   Ø 6 mm</text>
 <text x='40' y='382' font-size='12' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Corners   auto ▾</text>
-<text x='40' y='400' font-size='12' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Allowance 0.2 → gap 0.23</text>
+<text x='40' y='400' font-size='12' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Allowance 0.2 → gap 0.75</text>
 <text x='40' y='418' font-size='12' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>▸ Advanced</text>
 <rect x='270' y='56' width='820' height='330' rx='0' fill='#ffffff' stroke='#e5e7eb' stroke-width='1.0'/>
 <path d='M330,330 L510,330 L510,180 L330,180 Z' fill='#ecd5ab' stroke='none' stroke-width='1.4' stroke-linejoin='round'/>
