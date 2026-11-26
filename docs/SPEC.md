@@ -1,6 +1,6 @@
 # slotfit — Specification
 
-> **Status:** draft 7 (2026-11-26), complete and ready to build. MIT licence.
+> **Status:** draft 8 (2026-11-26), complete and ready to build. MIT licence.
 >
 > **Illustrated:** [CHOICES.md](CHOICES.md) explains every design and configuration choice with diagrams (`img/`,
 > drawn by `diagrams/make_diagrams.py` from the same formulas as this spec). Where this spec and CHOICES.md differ,
@@ -42,7 +42,7 @@ template ───────────────────────�
    the mating part hides them (§7.5), including invisible reliefs in blind housings.
 6. **Robust output.** Valid closed contours, true arcs where possible, depths on layers, deterministic files, and a
    check that refuses to call a result good when a slot became narrower than the cutter, two features collided or the
-   two sides of a joint no longer match (§6.8).
+   two sides of a joint no longer match (§7.8).
 7. **Small and extendable.** New feature kinds, corner styles, templates, importers and exporters plug in through
    registries with their own settings models, so the form grows without new UI code — and without growing the
    default form (§1.3).
@@ -136,7 +136,8 @@ their stock. Not a CAD user. Also a workshop that batch-converts a library of de
   written with 4 decimals in SVG; DXF uses ezdxf's fixed-metadata option (no timestamps or GUIDs).
 - **Nothing silent.** A repair, a skipped feature, an ambiguity or an out-of-range result is a message with a severity
   and a location the viewer can zoom to. Errors name the file, part and feature.
-- All tolerances live in one settings model (§11.2) with the defaults stated there; no magic numbers in code.
+- Tolerances a user may need to change live in one settings model (§11.2). Every other number in this spec is a
+  named constant in the module that uses it; no unnamed numbers in code.
 
 ## 4. Sources: files and templates
 
@@ -300,9 +301,9 @@ C++. So they are kept out of the core, out of its process and, online, out of it
     only when it is set, and what the OS needs to start a program. Nothing else is passed, so no credentials or proxy
     settings leak, and the user's Inkscape preferences and extensions do not change the result.
   - On POSIX it also gets a CPU-time limit equal to the timeout and a 100 MB file-size limit.
-  - Timeout: `SLOTFIT_CONVERT_TIMEOUT` (default 60 s), or the worker's `--timeout`. A client waits for a worker that
-    long plus 5 s; online, the app waits `--job-timeout` × 3, and the compose file gives the worker that `--timeout`
-    (§10). On a timeout or a cancel, the whole process tree is ended, so `xvfb-run`'s Xvfb does not linger.
+  - Timeout: `SLOTFIT_CONVERT_TIMEOUT` (default 60 s), or the worker's `--timeout`; `serve --public` uses
+    `--job-timeout` × 3, and the compose file gives the worker the same `--timeout` (§10). A client waits for a worker
+    that long plus 5 s. On a timeout or a cancel, the whole process tree is ended, so `xvfb-run`'s Xvfb does not linger.
   - The folder is deleted afterwards, whatever happened. On failure, the last 4 KB of the program's error output are
     shown.
 - **Programs** are found on `PATH`, or at `SLOTFIT_INKSCAPE`, `SLOTFIT_GHOSTSCRIPT` or `SLOTFIT_DWG2DXF` when set. These
@@ -339,8 +340,8 @@ otherwise. In the online deployment it sits on an internal network with no route
 
 **Unit guess.** It runs after detection (§5.2). It is not offered for STEP/IGES, whose units are explicit. An
 interpretation of the file's units is *plausible* when both of these hold:
-- **thickness:** the design thickness `t0` lies within max(0.1 mm, 3 %) of a stock thickness (§11.3). This test is
-  skipped when no thickness was detected;
+- **thickness:** the design thickness `t0` is near a stock thickness (§11.3). This test is skipped when no thickness
+  was detected;
 - **size:** the longest side of the bounding box of all cut geometry lies between `size_min` and `size_max` (§11.2,
   default 5 mm and 3 100 mm, a little more than a 10-foot sheet).
 
@@ -391,8 +392,8 @@ at once (§11.2), so a CAD export, a traced logo and a hand-drawn sketch are all
 |---|---|---|
 | `precise` | clean CAD exports | tight tolerances; nothing moves more than 0.01 mm |
 | `normal` (default) | most downloads | small gaps, double lines and near-square lines fixed |
-| `rough` | traced bitmaps, sloppy exports | wobbly lines straightened, corners squared within 2°, gaps up to 1.5 mm offered |
-| `hand_drawn` | sketches drawn by hand or with a mouse | lines straightened within 0.5 mm, squared within 5°, overshoots and gaps up to 3 mm fixed |
+| `rough` | traced bitmaps, sloppy exports | lines straightened within 0.15 mm, squared within 2°; gaps up to 0.3 mm fixed, up to 1.5 mm offered |
+| `hand_drawn` | sketches drawn by hand or with a mouse | lines straightened within 0.5 mm, squared within 5°; overshoots and gaps up to 1 mm fixed, up to 3 mm offered |
 
 After import with `precise` or `normal`, slotfit measures how *hand-drawn* the drawing looks: the share of line length
 that lies within 5° of its part's dominant directions but not within `angle_snap`, plus the median gap at open ends.
@@ -479,7 +480,9 @@ Hi + t (open).
 - Each panel is drawn as its full outer rectangle minus **notches** t deep where the mating panel's fingers sit.
 - Every joint edge of outer length E is divided into n segments, n odd and ≥ 3: n = `finger_count`, else the odd
   number nearest to E / fw with fw = `finger_width` or 2.5 t. With `sizes: outside`, segment boundaries are at
-  j · E / n; with `sizes: inside`, at t + j · (E − 2t) / n (so they stay put when t changes in either case).
+  j · E / n from one end; with `sizes: inside`, at a + j · (E − a − b) / n, where a and b are the distances from the
+  edge's ends to the inner faces: t at an end closed by a panel, 0 at an open top, 2t at the foot of a `tab_box` wall.
+  Either way they stay put when t changes.
 - Rank: front/back > left/right > bottom/top. On each joint, the higher-ranked panel keeps the **even** segments
   (0, 2, …, n − 1: both end segments) and is notched on the odd ones; the lower-ranked panel is the complement.
 - A corner square (t × t) is removed from a panel when either of its two edges is notched there. Result: each box
@@ -498,7 +501,7 @@ along L and `rows` along W. `sizes: inside` as for the open box.
   lines at `inner_face + j · c + (j − ½) · t` for j = 1 … k − 1. These positions, the divider height and the mortise
   heights shift slightly when t changes, which a re-fit of a file cannot know; the oracle allows for it (§13).
 
-**`egg_crate`** — strips that interlock: `cells_l + 1` strips along L (length L, height H) and `cells_w + 1` strips
+**`egg_crate`** — strips that interlock: `cells_w + 1` strips along L (length L, height H) and `cells_l + 1` strips
 along W (length W, height H). Crossing centre lines along L at `overhang + j · (L − 2 · overhang) / cells_l`,
 j = 0 … cells_l (likewise along W), `overhang` default 10 mm, so every slot is inside its strip and nothing depends on
 t except slot widths. Strips along L are slotted from the top, strips along W from the bottom, each H / 2 deep, t
@@ -511,8 +514,8 @@ bottom. `sizes: inside`: L = Li + 2t, W = Wi + 2t, H = Hi + 2t.
 - The bottom is **raised one thickness**: its lower face at z = t. Its body spans between the walls' inner faces and
   it has **tabs** t deep on all four edges that pass through **mortises** in the walls, flush with the walls' outer
   faces. A mortise's near wall is t from its wall's bottom edge: a position link k = 1.
-- Tabs per edge: `tabs_per_edge`, else max(1, ⌊E / (3 · tw)⌋) for the edge's body length E, with tw = `tab_width` or
-  max(10 mm, 3t). Tabs are placed **symmetrically about the edge's midpoint** at pitch `tab_pitch` (auto = E / tabs,
+- Each tab is tw long, tw = `tab_width` or max(10 mm, 3t). Tabs per edge: `tabs_per_edge`, else
+  max(1, ⌊E / (3 · tw)⌋) for the edge's body length E. Tabs are placed **symmetrically about the edge's midpoint** at pitch `tab_pitch` (auto = E / tabs,
   computed from the size at the template's thickness and then fixed), so they do not move when t changes. Mortises
   sit opposite their tabs.
 - Fastening M3/M4: one captive-nut joint per bottom edge, at the edge's midpoint if no tab is there, else in the middle
@@ -526,8 +529,8 @@ bottom. `sizes: inside`: L = Li + 2t, W = Wi + 2t, H = Hi + 2t.
 Two sample files ship with the app (`src/slotfit/samples/`) and are offered on the empty page: `box-3mm.svg` (a
 `finger_box` 160 × 120 × 80, outside, 3 mm, fixed finger count 5, exported as SVG) and `egg-crate-3mm.dxf` (an
 `egg_crate` 240 × 160 × 50, 3 × 2 cells, exported as DXF). Both are deliberately made messy by `tests/make_samples.py`
-(each closed contour split into separate lines, three lines doubled, one 0.03 mm gap, one 0.3 mm gap), which writes
-them and is re-run when templates change. A test holds that they repair and detect cleanly.
+(each closed contour split into separate lines, three lines doubled, gaps of 0.02 and 0.04 mm, all within the
+`normal` join tolerance), which writes them and is re-run when templates change (tests: §13).
 
 ## 5. Detection
 
@@ -559,15 +562,15 @@ which to adjust a feature, so it works on any file, but it uses mates as extra e
    - *Closed rectangles and stadiums*, as holes or pockets: their short side (or the stadium's width) is a gap measure.
    - Short lead-in segments (≤ `lead_in_max`) at a slot mouth and normalised reliefs (§4.4) are skipped when matching,
      so chamfered slot entries still count.
-2. Keep measures in `thickness_range` (default 0.8–30 mm). **Cluster** them: sort the values; start a new cluster
+2. Keep measures from `thickness_min` to `thickness_max` (default 0.8–30 mm). **Cluster** them: sort the values; start a new cluster
    wherever the step to the previous value exceeds `cluster_bandwidth`. A cluster's value is its median; it records
    how many gap and step measures it holds.
 3. **Fit pairing:** a cluster with only gap measures and a cluster with only step measures whose values differ by at
    most `fit_pairing` (0 = max(0.3 mm, 2 × `cluster_bandwidth`)) are one cluster: its `design` is the step value and its `design_gap` the gap
    value. Any other cluster has `design = design_gap =` its value.
-4. **Score:** number of measures × 1.5 if it holds both gap and step measures × 1.1 if `design` is plausible (§4.1.8)
-   × 2 if `design` is within `match_tolerance` of a body thickness (STEP/IGES). Clusters with fewer than
-   `min_cluster_size` (default 3) measures are dropped.
+4. **Score:** number of measures × 1.5 if it holds both gap and step measures × 1.1 if `design` is near a stock
+   thickness (§11.3) × 2 if `design` is within `match_tolerance` of a body thickness (STEP/IGES). Clusters with fewer
+   than `min_cluster_size` (default 3) measures are dropped.
 5. **Groups:** the best cluster becomes the first thickness group; any other cluster whose score is at least
    `group_score_ratio` (default 0.3) of the best becomes a group too. The remaining clusters are offered in the summary
    as alternatives ("also 6.0 mm, 4 features — add as a group"). The user can also type the design thickness
@@ -794,7 +797,7 @@ A downloaded laser design is all through-cuts. On a router a joint can instead b
 pocket, part B's tab stops in it, and nothing shows on A's other face.
 
 - On a selected `mortise` (or `slot`, which becomes a stopped housing open at the edge), the override form offers
-  **Blind** with `depth` [mm] (0 = default: half of A's own sheet thickness, §5.2; at most A's thickness − 1.5 mm).
+  **Blind** with `depth` [mm] (0 = half the target of A's own sheet, §5.2; more than that target − 1.5 mm is an error).
   Blind is offered only with `process: router`; the default stays through.
 - The feature becomes a `housing`: a pocket of that depth on the depth layer (§8.1). Its corners get the hidden relief
   of §7.5.
@@ -802,7 +805,7 @@ pocket, part B's tab stops in it, and nothing shows on A's other face.
   the shoulder seats before the tab bottoms out), moving its outer line. Without a mate, the report says "shorten the
   tab that enters P2.mortise.1 to 5.8 mm" and the check warns until the user links the mate (§5.5).
 - Housings that are pockets in the input keep their depth unless `features[].depth_rule: fraction` is set, which keeps
-  depth / own sheet thickness constant.
+  depth / the own sheet's target constant.
 
 ### 6.7 Captive nuts
 
@@ -966,13 +969,13 @@ code 1), **W** = warning.
 
 - E: a contour is invalid or open after adjustment; a conflict or a regeneration failure (§6.8), with every feature
   of its joint that was rolled back with it;
-- E: two features of a part overlap; W: they come closer than `min_web` (default max(1.5 mm, 0.5 × target));
+- E: two features of a part overlap; W: they come closer than `min_web` (§11.2);
 - W: a feature closer to the outer edge than `min_web` (linked features at k = 0.5 exempt);
 - W: parts that did not overlap on input now overlap (they grew); the report suggests `one_file_per_part`;
 - router — E: a slot, mortise or housing narrower than `tool_diameter + 0.1`; E: a captive-nut cross-cut narrower than
   the tool; W: a relief that does not fit (fell back to a dogbone, or no room); W: an enabled feature corner without
   relief ("this corner will be round: r = 3 mm");
-- blind housings — E: depth not below the own sheet thickness minus 1.5 mm; W: the mate's tab not shortened (no mate);
+- blind housings — E: depth more than the own sheet's target − 1.5 mm; W: the mate's tab not shortened (no mate);
   W: hidden reliefs not covered by the mate's shoulder;
 - captive nuts — E: the cross-cut leaves the part; W: it comes closer than `min_web` to the edge;
 - W: every feature skipped (`ambiguous`, `not_adjustable`, disabled), with the mates left out with it (§6.8); W: a
@@ -1007,7 +1010,8 @@ exits 1 unless `--force` is given.
   colour per layer**: cut and outline `#ff0000`, inner cut-outs `#ff0000`, engrave `#0000ff`, loose `#ff00ff`, pocket
   depths in order of depth from `#00a000`, `#00a0a0`, `#a0a000`, `#a000a0`, `#606060` (then repeating), back pockets
   `#ff8000`, listed in the report ("#00a000 = pocket 6 mm"). DXF layers get the matching true colour.
-- Pass-through entities on their original layers (SVG: kept in a group named after their source layer).
+- Engrave geometry on the engrave layer; other pass-through entities on their original layers (SVG: a group named
+  after the source layer).
 - Parts keep the positions they had in the input. `merge_shared_lines: true` merges edges that were shared on input
   and are still identical after adjustment back into one (common-line cutting).
 - `one_file_per_part`: one file per part, as for `part-dxf` but in the chosen format.
@@ -1042,7 +1046,7 @@ One page: a top bar (file name, Open, New from template, Save project, Coupon, E
 - **Left: four numbered steps**, top to bottom: ① File (parts, units, repairs, consent offers, **Drawing quality**,
   the page picker for multi-page PDFs, bodies skipped from STEP), ② Design thickness
   (estimate, alternatives, add group), ③ Your sheet (target, fit, keep outer/inner size; one row per group), ④ Machine
-  (process, tool, corners, allowance with the visible gap, ▸ Advanced). Steps ③ and ④ are all most files need. With a
+  (process, tool, corners, allowance with the visible gap, kerf for lasers, ▸ Advanced). Steps ③ and ④ are all most files need. With a
   template, ① is the template's form and ② disappears.
 - **Centre: the viewer**, always showing the result with highlights; toggles under it: original, features, reliefs,
   problems, dimensions, tag mode, fit view.
@@ -1158,14 +1162,13 @@ accepted and written: `size: 200x150x100`, `fit: 0.12` (= custom with that clear
 ```yaml
 slotfit: 1
 source: {file: box-3mm.svg, sha256: 9f2c…}       # or: {template: finger_box}
-units: auto
 layers:
   - {match: "ENGRAVE*", as: engrave}
   - {match: "#00ff00", as: pocket, depth: 6}
 repair: {close_offered_gaps: true}
 groups:
-  - {name: 3 mm sheet, design: 3.0, design_gap: 3.0, target: 4.0, fit: snug, depth_anchor: keep_outside, anchor_asked: true}
-machine: {process: router, tool_diameter: 6.0, corners: auto, corner_allowance: 0.2}
+  - {name: 3 mm sheet, design: 3.0, design_gap: 3.0, target: 4.0, anchor_asked: true}
+machine: {process: router, corners: auto, corner_allowance: 0.2}
 features:
   - {key: 5b1e0c7a, enabled: false}              # a decorative cut-out that looked like a slot
   - {key: 77a0d2f1, blind: true, depth: 9}
@@ -1202,12 +1205,13 @@ If `source.sha256` does not match the opened file, a warning says so and overrid
 Not part of the presets: `thickness_min` 0.8 and `thickness_max` 30 [mm] (plausible sheet thicknesses),
 `size_min` 5 and `size_max` 3 100 [mm] (plausible longest side of a whole design, for the unit guess, §4.1.8),
 `min_confidence` 0.5 (below this a feature or link starts off), `lead_in_max` 1.5 [mm] (longest slot lead-in skipped
-by matching).
+by matching), `min_web` 0 [mm] (0 = max(1.5 mm, 0.5 × target); the thinnest web the checks accept, §7.8).
 
 ### 11.3 Stock thicknesses and hardware
 
 - `stock` (editable list): 1.5, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 19, 22, 25 mm and 1.5875, 3.175, 4.7625,
-  6.35, 9.525, 12.7, 15.875, 19.05 mm (1/16″ … 3/4″). Used only for the score bonus and the unit guess.
+  6.35, 9.525, 12.7, 15.875, 19.05 mm (1/16″ … 3/4″). A value is **near** a stock thickness when within
+  max(0.1 mm, 3 %) of it. Used only for the score bonus (§5.2), the unit guess and the summary (§4.1.8).
 - `hardware` (editable list, marked "verify for your hardware"), ISO 273 medium clearance holes and ISO 4032 nuts:
 
   | size | clearance | nut across flats | nut thickness |
@@ -1237,8 +1241,8 @@ units: auto            # auto | mm | cm | in | px96 | px90 | px72 | scale
 scale: 1.0             # used when units: scale
 import: {page: 1, part_spacing: 5.0, flat_angle: 0.5, flat_distance: 0.01}   # converter programs: §11.5
 layers: []             # LayerRule {match: "", as: cut, depth: 0.0}
-repair: {drop_degenerate: true, dedupe: true, merge_collinear: true, snap_angles: true, refit_arcs: true,
-         join: true, split_shared: true, orient: true, close_offered_gaps: false, keep_existing_reliefs: false}
+repair: {drop_degenerate: true, dedupe: true, straighten: true, refit_arcs: true, merge_collinear: true,
+         snap_angles: true, join: true, split_shared: true, orient: true, close_offered_gaps: false, keep_existing_reliefs: false}
 tolerances: {quality: normal, …}   # §11.2; every other field 0 = from quality
 detect: {design: 0.0, min_cluster_size: 3, fit_pairing: 0.0, group_score_ratio: 0.3}   # design 0 = detect; fit_pairing 0 = auto
 groups: []             # filled by detection; Group fields in §6.1 (target 0 = design)
@@ -1351,7 +1355,7 @@ never re-runs the read stage, because `curve_tolerance` is the same in every pre
 - `fields`: markers for `Advanced` fields, sliders and dropdowns (from `Literal`s or a supplied list); units read from
   `[brackets]` in field descriptions and shown after the input;
 - `panel`: `SettingsPanel(model, on_change)` — a form for a nested model with `on_change(model)` after every valid
-  edit (debounced 0.2 s), list fields with add/remove, inline validation errors on the field, a read-only mode, an
+  edit (debounced 0.3 s, §9.4), list fields with add/remove, inline validation errors on the field, a read-only mode, an
   Advanced switch, and open/closed sections remembered per tab;
 - `storage`: YAML load/save with the format-key check of §11.1 and crash-safe writes (write to a temporary file in the
   same folder, then rename).
@@ -1403,19 +1407,19 @@ has 20 000 segments, with kerf on. They check that:
 ## 13. Quality bar
 
 - **Template oracle (the main test).** For each template and random sizes and thicknesses (`hypothesis`, fixed
-  derandomised profile in CI): generate at t₁ with **explicit** counts (finger count, tabs per edge, tab pitch — `auto`
-  values change with t), export to DXF and SVG, re-open as a file, detect, re-fit to t₂ (keep_outside with
+  derandomised profile in CI): generate at t₁ with **explicit** values (finger count, tabs per edge, tab width, tab
+  pitch — `auto` values change with t), export to DXF and SVG, re-open as a file, detect, re-fit to t₂ (keep_outside with
   `sizes: outside`; keep_inside with `sizes: inside`), and compare with the template's own output at t₂:
-  same set of segments within 1e-6 mm, same features by kind and count, same position links. Tray: the walls and
-  bottom exactly; dividers, their mortises and cross-laps within |t₂ − t₁| (§4.6).
+  same set of segments within 1e-6 mm, same features by kind and count, same position links. Tray: walls and bottom
+  exactly except the divider mortises; dividers, their mortises and cross-laps within |t₂ − t₁| (§4.6).
 - **Messiness fixtures.** The template outputs, corrupted on purpose: lines split and doubled, gaps up to 0.3 mm,
   arcs polygonised, curves as splines, parts in blocks, mirrored inserts, inches, SVG at 72/90/96 dpi with nested
   transforms, shared edges, pockets on colour layers. Each must repair to the clean design and detect the same
   features.
 - **Hand-drawn fixtures.** Template outputs made to look drawn by hand, from a fixed seed: every line replaced by a
-  polyline whose points wander up to 0.3 mm (`rough`) or 0.8 mm (`hand_drawn`) from it, directions off by up to 1.5°
-  / 4°, the whole part rotated by 17°, corners with overshoots and gaps up to 0.5 / 2 mm, and one outline traced as
-  wobbly Béziers. With the matching quality each must repair to closed parts, detect the same features, and after
+  polyline whose points wander up to 0.1 mm (`rough`) or 0.4 mm (`hand_drawn`) from it, directions off by up to 1.5°
+  / 4°, the whole part rotated by 17°, corners with overshoots and gaps up to 0.25 / 0.9 mm (inside `join_tolerance`),
+  and one outline traced as wobbly Béziers. With the matching quality each must repair to closed parts, detect the same features, and after
   re-fitting have exactly straight, parallel slot walls; the geometry lies within 2 × `straighten_tolerance` of the
   clean template's. The hand-drawn offer (§4.2) appears for them and not for the clean outputs.
 - **Formats.** Each template part set is written by test-side writers as DXF, SVG, PDF, HPGL and LightBurn and must
