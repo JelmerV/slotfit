@@ -28,7 +28,7 @@ template ───────────────────────�
 ## 1. Goals and non-goals
 
 ### 1.1 Goals
-1. **Open what people download, and make it sound.** DXF, SVG, PDF/AI, HPGL, LightBurn, STEP/IGES (flat bodies),
+1. **Open what people download, and make it sound.** DXF, SVG, PDF/AI, LightBurn, STEP/IGES (flat bodies),
    and through a converter CorelDRAW, EPS, WMF/EMF and DWG (§4.1). Disjoint lines, gaps, double lines, splines,
    blocks, odd units, shared edges and even traced or hand-drawn wobbly lines become straight, closed parts (§4.2), and
    every repair is listed, never silent.
@@ -60,7 +60,7 @@ template ───────────────────────�
   (§6.6).
 - Curved slot walls, dovetails, angled fingers, living hinges, output units other than mm.
 - Raster images (PNG, JPG, BMP): refused with "trace it to vectors first". Mesh formats (STL, 3MF, OBJ): later.
-- Parsing CorelDRAW or DWG files natively (both are closed formats): they go through an external converter (§4.1.7).
+- Parsing CorelDRAW or DWG files natively (both are closed formats): they go through an external converter (§4.1.6).
 - Writing 3D files: STEP and IGES are input only.
 
 ### 1.3 Keeping it simple (a rule, not a wish)
@@ -90,18 +90,14 @@ their stock. Not a CAD user. Also a workshop that batch-converts a library of de
 | Command | Arguments and options |
 |---|---|
 | `slotfit [gui] [FILE]` | opens the GUI, optionally with a design or a `.slotfit.yaml`; `--port 8080`, `--no-browser` |
-| `slotfit serve --public` | the online mode (§10; `--public` is required); `--host 0.0.0.0`, `--port 8080`, `--max-upload 10` [MB], `--session-ttl 3600` [s], `--max-jobs 4`, `--job-timeout 10` [s], `--convert-url URL` (the converter worker; without it the converter formats are unavailable) |
-| `slotfit convert-worker` | the converter worker (§4.1.7); `--host 127.0.0.1`, `--port 8081`, `--max-upload 10` [MB], `--max-jobs 2`, `--timeout 60` [s] |
-| `slotfit formats` | lists every format of §4.1 with its suffixes and how it is read here: built in, a program on this computer (path and version), the converter worker, or unavailable (what to install) |
+| `slotfit serve --public` | the online mode (§10; `--public` is required); `--host 0.0.0.0`, `--port 8080`, `--max-upload 10` [MB], `--session-ttl 3600` [s], `--max-jobs 4`, `--job-timeout 10` [s]; the converter formats are unavailable online |
+| `slotfit formats` | lists every format of §4.1 with its suffixes and how it is read here: built in, a program on this computer (path and version), or unavailable (what to install) |
 | `slotfit inspect FILE` | `--project P`, `--quality Q`, `--page N`, `-o DIR` (default `.`): prints the summary and writes `<stem>.report.md` and `<stem>.report.svg` (the viewer's drawing, §9.3) |
 | `slotfit fit FILE` | `--project P`; `--quality precise\|normal\|rough\|hand_drawn`; `--page N` (PDF); `--thickness T` (target of every group); `--group NAME=T` (repeatable, per group); `--design T` (skip detection, one group at T); `--fit press\|snug\|slip\|loose\|<number>` (a number is a custom clearance); `--anchor outside\|inside`; `--process laser\|router\|none`; `--tool D`; `--corners auto\|dogbone\|tbone\|none`; `--allowance U`; `--kerf K`; `--format same\|dxf\|svg`; `--per-part`; `--layers cam\|simple`; `--force`; `-o DIR` (required) |
 | `slotfit new TEMPLATE` | `TEMPLATE` is `finger_box`, `tray`, `egg_crate` or `tab_box`; `--size LxWxH`, `--thickness T`, `--inside` (sizes are inside sizes), `--set key=value` (repeatable, any template field), `--format svg\|dxf`, `-o FILE` (required) |
 | `slotfit coupon` | `--thickness T` (required), `--process`, `--tool`, `--corners`, `--material`, `--format svg\|dxf`, `-o FILE` (required) |
 
 - `FILE` may be any format of §4.1; the suffix (and for `.ai` the content) picks the importer.
-- `--convert-url URL` (or the environment variable `SLOTFIT_CONVERT_URL`, §11.5), accepted by `gui`, `serve`, `formats`,
-  `inspect` and `fit`: converter formats are converted by a converter worker (§4.1.7) instead of programs on this
-  computer.
 - Command-line options override the project file, which overrides defaults. The CLI reads a project file only through
   `--project`; the GUI opened with a `.slotfit.yaml` reads `source.file` from the same folder.
 - `--format same` writes the input's format when it is DXF or SVG, otherwise DXF; a template's `same` is SVG. `new` and
@@ -124,7 +120,7 @@ their stock. Not a CAD user. Also a workshop that batch-converts a library of de
   `defusedxml`, `nicegui`. Optional extra `step`: `cadquery-ocp` (the OpenCASCADE kernel, for STEP/IGES). External
   programs, optional and never needed to install or run slotfit: Inkscape ≥ 1.0 (CorelDRAW, WMF/EMF; with Xvfb's
   `xvfb-run` when no display is set), Ghostscript (EPS/PS, old AI) and LibreDWG's `dwg2dxf` (DWG). Only the `convert`
-  module runs them, sandboxed, on this computer or in a separate converter worker (§4.1.7).
+  module runs them, sandboxed, on this computer and never online (§4.1.6).
   Dev: `pytest`, `hypothesis`, `mypy`, `ruff`, `types-PyYAML`; an optional `browser` group with `playwright`. No other
   runtime dependency without a line in `docs/DECISIONS.md`. All are permissively licensed or run as separate programs.
 - Every user setting is a Pydantic model that is both a valid form (scalar fields, nested models, lists of models,
@@ -155,15 +151,14 @@ units, pass-through entities, bodies and warnings. Everything after import is th
 | DXF | `.dxf` | native (§4.1.1) | ezdxf |
 | SVG | `.svg`, `.svgz` | native (§4.1.2) | svgelements |
 | PDF, and Illustrator files saved PDF-compatible (the default since CS) | `.pdf`, `.ai` | native: vector paths (§4.1.3) | pdfminer.six |
-| HPGL / PLT (cutter and plotter files) | `.plt`, `.hpgl`, `.hpg` | native (§4.1.4) | — |
-| LightBurn | `.lbrn`, `.lbrn2` | native, XML (§4.1.5) | defusedxml |
-| STEP, IGES — 3D, flat bodies | `.step`, `.stp`, `.iges`, `.igs` | native (§4.1.6) | extra `step` |
-| CorelDRAW, WMF, EMF | `.cdr`, `.wmf`, `.emf` | converter → SVG (§4.1.7) | Inkscape (and Xvfb when there is no display), or a converter worker |
-| EPS, PostScript, old Illustrator (not PDF-based) | `.eps`, `.ps`, `.ai` | converter → PDF, then §4.1.3 | Ghostscript, or a converter worker |
-| DWG | `.dwg` | converter → DXF | `dwg2dxf`, or a converter worker |
+| LightBurn | `.lbrn`, `.lbrn2` | native, XML (§4.1.4) | defusedxml |
+| STEP, IGES — 3D, flat bodies | `.step`, `.stp`, `.iges`, `.igs` | native (§4.1.5) | extra `step` |
+| CorelDRAW, WMF, EMF | `.cdr`, `.wmf`, `.emf` | converter → SVG (§4.1.6) | Inkscape (and Xvfb when there is no display) |
+| EPS, PostScript, old Illustrator (not PDF-based) | `.eps`, `.ps`, `.ai` | converter → PDF, then §4.1.3 | Ghostscript |
+| DWG | `.dwg` | converter → DXF | `dwg2dxf` |
 
 A format whose extra or converter is missing still appears in Open and in `slotfit formats`; choosing it says in one
-line what to install, or that a converter worker can do it (`--convert-url`) — never a crash. Raster images are
+line what to install — never a crash. Raster images are
 refused (§1.2). An `.ai` file starting with `%PDF` is read as PDF, otherwise converted.
 
 **Nothing outside the file.** An importer reads only the bytes it is given, in every mode. It never follows a
@@ -211,17 +206,10 @@ XML-based formats (SVG, LightBurn) are parsed with defusedxml (§4.1.2).
 - Coordinates in points → mm (× 25.4 / 72); PDF's Y is already up.
 - Paths (lines, cubic Béziers flattened by `curve_tolerance` and re-fitted, rectangles, close-path) with a stroke are
   cut geometry; fill-only paths are engrave hints. Layer names come from optional content groups (PDF layers) when the
-  file has them, else from the stroke colour (`#rrggbb`), so colour rules (§4.1.8) work.
+  file has them, else from the stroke colour (`#rrggbb`), so colour rules (§4.1.7) work.
 - Text and images are not imported; the summary counts them ("12 text items not imported"). Clipping paths are ignored.
 
-#### 4.1.4 HPGL / PLT
-
-- Commands `IN`, `SP`, `PU`, `PD`, `PA`, `PR`, `CI`, `AA`, `AR` are read; `LT`, `VS`, `FS` and other settings are
-  ignored; any other command is listed once in a warning.
-- 40 plotter units per mm; absolute mode unless `PR`. `PD` with several points is a polyline; `CI` a full circle;
-  `AA`/`AR` arcs. The pen number is the layer (`PEN1`, `PEN2`, …).
-
-#### 4.1.5 LightBurn
+#### 4.1.4 LightBurn
 
 - The XML is read with defusedxml. Shapes `Rect` (with corner radius), `Ellipse`, `Path` (vertex list with line and
   cubic Bézier primitives) and `Group`, each with its `XForm` matrix applied; units are mm.
@@ -229,7 +217,7 @@ XML-based formats (SVG, LightBurn) are parsed with defusedxml (§4.1.2).
   fill or image mode is an engrave hint; cut and line modes are cut geometry. Text shapes are not imported (counted in
   the summary).
 
-#### 4.1.6 STEP and IGES: flat bodies
+#### 4.1.5 STEP and IGES: flat bodies
 
 *Figure: [step-flatten.svg](img/step-flatten.svg) · explained in [CHOICES.md](CHOICES.md#17-file-formats).*
 
@@ -247,7 +235,7 @@ XML-based formats (SVG, LightBurn) are parsed with defusedxml (§4.1.2).
   - outline = the outer loop of the body's extent (its projection along n);
   - through holes = loops that run through the whole thickness;
   - **pockets** = planar faces between the extreme planes that face the machined face; depth = their distance from
-    it; their loops are pocket contours (depth hint), so they take part in detection like pockets of §4.1.8;
+    it; their loops are pocket contours (depth hint), so they take part in detection like pockets of §4.1.7;
   - pockets that open to the other face are imported with layer kind `pocket_back` and their depth from that face,
     with a warning that they need the part turned over.
 - Edges: lines → lines, circles and circular arcs → arcs, ellipses and B-splines → flattened by `curve_tolerance`
@@ -269,48 +257,42 @@ its calls can hold Python's interpreter lock for seconds. So it is used in one p
   GUI's process, so the page stays responsive. It reports progress per body ("reading STEP: body 3 of 12") and is
   cancelled by ending its process. If OCP crashes, only that process ends, and the crash is reported as an import error
   naming the file.
-- **Cache.** Records are stored under a key made of the SHA-256 of the file's bytes, `curve_tolerance`, and the slotfit
-  and OCP versions. They are kept in the session's memory (the last 8 files) and, locally, on disk through `Files` in
-  the user cache folder (§10; at most 256 MB, least recently used removed first). Re-opening the file, or a batch of
-  `slotfit fit` runs on it, skips the pass. An entry that fails to load is deleted and the pass is run again; that is
-  never an error. Online, the cache belongs to the session and is deleted with it (§10).
+- **Cache.** Records are kept in the session's memory (the last 8 files) under a key made of the SHA-256 of the
+  file's bytes, `curve_tolerance`, and the slotfit and OCP versions, so re-opening the file in the session skips the
+  pass. Nothing is cached on disk; online, the cache is deleted with the session (§10).
 - What re-runs after a change is the stage cache of §12.1: the topology pass runs again only for another file or
   another `curve_tolerance`.
 
-#### 4.1.7 External converters
+#### 4.1.6 External converters
 
 The converter formats need programs that slotfit does not install, and those programs parse untrusted files in C and
-C++. So they are kept out of the core, out of its process and, online, out of its container:
+C++. So they are kept out of the core and out of its process, and the online app never runs them:
 
 - **One optional module.** Only `slotfit.convert` runs external programs. It registers the converter importers through
   the `slotfit.importers` entry point, like any plugin (§12.3). The core, the native importers and the pipeline import
   nothing from it, and nothing outside it starts a process; a test checks the imports (§13). A standard install has
   none of the programs: every other format works, and the converter formats are listed as unavailable (§4.1). The
-  core's tests and the app's Docker image need none of the programs.
-- **Two backends, one interface:** `convert(data, suffix) -> (bytes, "svg" | "pdf" | "dxf")`. The SVG, PDF or DXF
-  importer then reads the result.
-  - *local* (the default): runs the program on this computer, in the sandbox below;
-  - *worker*: used when `--convert-url` / `SLOTFIT_CONVERT_URL` is set. It posts the bytes to a converter worker
-    (below). `slotfit serve --public` uses only this backend: the public app never starts a converter itself, and
-    without a worker URL the converter formats are unavailable there.
-- **Sandbox** (the local backend, and the same code inside the worker):
+  core's tests and the Docker image need none of the programs. Under `slotfit serve --public` the converter formats
+  are unavailable and no program is ever started.
+- **One interface:** `convert(data, suffix) -> (bytes, "svg" | "pdf" | "dxf")`, run in the process pool (§10); the SVG,
+  PDF or DXF importer then reads the result.
+- **Sandbox:**
   - The input is copied into a new temporary folder, and the program runs there with a fixed argument list and no
     shell, in its own process group.
   - It gets a clean environment: `PATH`, `LC_ALL=C.UTF-8`, `HOME` and `TMPDIR` set to the temporary folder, `DISPLAY`
     only when it is set, and what the OS needs to start a program. Nothing else is passed, so no credentials or proxy
     settings leak, and the user's Inkscape preferences and extensions do not change the result.
   - On POSIX it also gets a CPU-time limit equal to the timeout and a 100 MB file-size limit.
-  - Timeout: `SLOTFIT_CONVERT_TIMEOUT` (default 60 s), or the worker's `--timeout`; `serve --public` uses
-    `--job-timeout` × 3, and the compose file gives the worker the same `--timeout` (§10). A client waits for a worker
-    that long plus 5 s. On a timeout or a cancel, the whole process tree is ended, so `xvfb-run`'s Xvfb does not linger.
+  - Timeout: `SLOTFIT_CONVERT_TIMEOUT` (default 60 s). On a timeout or a cancel, the whole process tree is ended, so
+    `xvfb-run`'s Xvfb does not linger.
   - The folder is deleted afterwards, whatever happened. On failure, the last 4 KB of the program's error output are
     shown.
 - **Programs** are found on `PATH`, or at `SLOTFIT_INKSCAPE`, `SLOTFIT_GHOSTSCRIPT` or `SLOTFIT_DWG2DXF` when set. These
   are host settings (§11.5), never project settings: a project file travels with a design and is offered for applying
   (§9.4), so it must not be able to choose a program to run.
-- **Cache.** Converted files are cached like STEP records (§4.1.6), under a key made of the SHA-256 of the input and
-  the converting program's name and version. The version is asked once per process, or read from the worker's
-  `GET /formats`. Re-opening a CorelDRAW file does not run Inkscape again.
+- **Cache.** Converted files are cached in the session's memory like STEP records (§4.1.5), under a key made of the
+  SHA-256 of the input and the program's name and version (asked once per process). Re-opening a CorelDRAW file, or
+  accepting a unit offer for it, does not run Inkscape again.
 - Inkscape (CorelDRAW, WMF, EMF): `inkscape --export-type=svg --export-plain-svg --export-filename=OUT.svg IN`.
   Inkscape's import needs a display: when `DISPLAY` is not set, the command is run as `xvfb-run -a inkscape …`, and a
   missing `xvfb-run` is reported like a missing program. The converted SVG keeps the source's layer names as groups.
@@ -320,22 +302,7 @@ C++. So they are kept out of the core, out of its process and, online, out of it
 - DWG: `dwg2dxf` from LibreDWG writes a DXF next to the copy; the exact flags are taken from the installed program's
   `--help` and covered by the converter's test.
 
-**The converter worker** (`slotfit convert-worker`) is the local backend behind a small HTTP server from Python's
-standard library. It imports neither NiceGUI nor the geometry core, and it is stateless: each request's folder is
-deleted with its response, and its logs hold no file contents or names.
-
-| Request | Answer |
-|---|---|
-| `POST /convert`; the body is the file; header `X-Slotfit-Suffix: .cdr` | 200 with the converted file and `X-Slotfit-Format: svg \| pdf \| dxf`; 413 too large; 415 a suffix it cannot convert here; 422 the program failed (JSON with its error output); 504 timeout |
-| `GET /formats` | the suffixes it can convert, with program versions (used by `slotfit formats` and Open) |
-| `GET /health` | `ok` |
-
-A request carries only the file and its suffix. Programs, limits and timeouts are the worker's own options, never part
-of a request. At most `--max-jobs` conversions run at once; more wait in a queue. When `SLOTFIT_CONVERT_TOKEN` is set,
-the worker requires it as a bearer token and the client sends it. The worker listens on 127.0.0.1 unless told
-otherwise. In the online deployment it sits on an internal network with no route out and no published port (§10).
-
-#### 4.1.8 For every format
+#### 4.1.7 For every format
 
 **Unit guess.** It runs after detection (§5.2). It is not offered for STEP/IGES, whose units are explicit. An
 interpretation of the file's units is *plausible* when both of these hold:
@@ -811,8 +778,7 @@ pocket, part B's tab stops in it, and nothing shows on A's other face.
 - If the feature has a mate (§5.7), the mate's tab depth becomes `depth − machine.bottom_clearance` (default 0.2 mm, so
   the shoulder seats before the tab bottoms out), moving its outer line. Without a mate, the report says "shorten the
   tab that enters P2.mortise.1 to 5.8 mm" and the check warns until the user links the mate (§5.5).
-- Housings that are pockets in the input keep their depth unless `features[].depth_rule: fraction` is set, which keeps
-  depth / the own sheet's target constant.
+- Housings that are pockets in the input keep their depth.
 
 ### 6.7 Captive nuts
 
@@ -1087,7 +1053,7 @@ loose magenta `#c026d3` with end markers, original ghost light grey dashed.
   repair and detection re-run only when their own settings change (§12.1). A spinner on the viewer, never a frozen
   page; background errors are shown, never swallowed.
 - Reading a STEP/IGES file or converting a file shows its progress and a Cancel button. The work runs in the process
-  pool or the converter worker, never in the page's process (§4.1.6, §4.1.7).
+  pool, never in the page's process (§4.1.5, §4.1.6).
 - Offers that need consent (unit scale, closing larger gaps, straightening a hand-drawn drawing, a pocket depth to
   type, keep outer/inner size) appear as one-click notices at the top of step ①.
 - Open accepts every format of §4.1; one that needs a missing program or extra says what to install.
@@ -1109,54 +1075,25 @@ slotfit is local first, built to online rules from the start, so a public instan
 | State | per browser tab | per browser tab; nothing global, nothing shared between visitors |
 | Kept | while the tab is open | uploads and results deleted when the tab closes or after `--session-ttl` (1 h) |
 | Limits | none | `--max-upload` 10 MB, 100 000 segments, `--job-timeout` 10 s per step, `--max-jobs` 4 per instance (more wait in a queue with a notice) |
-| Preferences | the browser's own `localStorage` (last process, tool, material, allowance), never server-side storage | the same, so any instance can serve any visitor |
-| Converter formats | programs on this computer, sandboxed; or a converter worker (`--convert-url`) | only through the converter worker; the app never starts a program |
-| Cache (STEP records, conversions) | session memory, and on disk in the user cache folder | the session's memory, deleted with it |
+| Preferences | the browser's own `localStorage` (last process, tool, material, allowance), never server-side storage | the same |
+| Converter formats | programs on this computer, sandboxed | unavailable; the app never starts a program |
+| Cache (STEP records, conversions) | the session's memory | the session's memory, deleted with it |
 
 - All file access goes through one `Files` interface with a local and a session implementation; the core never
-  touches the filesystem (it takes and returns bytes and models). `Files` also holds the cache of §4.1.6 and §4.1.7.
-  Locally, that cache lives in the user cache folder: `$XDG_CACHE_HOME/slotfit` (default `~/.cache/slotfit`) on Linux,
-  `~/Library/Caches/slotfit` on macOS and `%LOCALAPPDATA%\slotfit\Cache` on Windows. Online, it lives in the session's
-  memory.
-- The STEP topology pass and the local converter backend run only in a process pool (a pool of one for the CLI),
+  touches the filesystem (it takes and returns bytes and models).
+- The STEP topology pass and the converters run only in a process pool (a pool of one for the CLI),
   never in the GUI's process. The other stages run off the page's event loop, in a thread or a per-session process
   (the builder's choice, logged in DECISIONS.md, keeping the caches of §12.1 and §12.4 usable). A new edit cancels the
   stale run at the next stage or chunk boundary; online, a stage that exceeds `--job-timeout` is stopped there and
   reported.
 - Online: a short privacy note on the page (files are processed in memory, deleted with the session, never logged);
   logs hold no file contents or names. A `/health` endpoint returns `ok`.
-- Two Docker images ship with v1, so the public app stays small and the programs that parse untrusted files run
-  apart from it:
-  - `Dockerfile`, the app: python:3.14-slim, uv, the `step` extra, plus the shared libraries its wheel loads (the build
-    imports OCP to check them). It has no Inkscape, Xvfb or Ghostscript. It runs `slotfit serve --public`.
-  - `Dockerfile.convert`, the converter worker: python:3.14-slim, uv, slotfit without extras, and Inkscape, Xvfb, xauth
-    and Ghostscript from the distribution. LibreDWG's `dwg2dxf` is included if the distribution has it; otherwise DWG
-    is listed as unavailable. It runs as a non-root user with `slotfit convert-worker --host 0.0.0.0`.
-  - `compose.yaml` runs both. The app publishes its port and starts with `--convert-url http://convert:8081`. The worker
-    has no published port and sits on an internal network with no route out. It has a read-only root filesystem with
-    a temporary `/tmp`, all capabilities dropped, `no-new-privileges`, a 1 GB memory limit, and a `--timeout` equal to
-    the app's `--job-timeout` × 3.
-  - The app also runs without the worker; then the converter formats are listed as unavailable.
-- **Several app instances.** A tab's state lives in the process that served its page, and NiceGUI talks to the tab
-  over a websocket. Every request of a tab (the page, the websocket and its uploads) must therefore reach the same
-  instance: sticky sessions. That is the price of one simple process per tab. Two ready presets in `deploy/` pay it,
-  and the README's deployment section explains both:
-  - `deploy/compose.traefik.yaml` (recommended) is an override for `compose.yaml`. It adds a Traefik service (pinned
-    version) in front of the app. Stickiness is by cookie (`slotfit_lb`, HttpOnly, Secure, SameSite=Lax); Traefik
-    passes websocket upgrades by default. HTTPS comes from an ACME resolver (`SLOTFIT_DOMAIN`, `SLOTFIT_ACME_EMAIL`),
-    HTTP is redirected to HTTPS, and the app no longer publishes its own port. Run it with
-    `docker compose -f compose.yaml -f deploy/compose.traefik.yaml up --scale app=3`.
-  - `deploy/nginx.conf`, with `deploy/compose.nginx.yaml` that runs it, is for sites that already use nginx:
-    - an upstream with `ip_hash` (open-source nginx has no sticky cookie);
-    - `proxy_http_version 1.1`, with the `Upgrade` and `Connection` headers set from a `map`;
-    - the `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` headers;
-    - `client_max_body_size` above `--max-upload`, and read timeouts longer than the websocket ping interval;
-    - TLS with certificate paths to fill in.
-    Its limit is stated in the file's comments and in the README: a visitor whose IP address changes mid-session (a
-    phone moving between networks) lands on another instance and loses the session.
-  - Instances are disposable. A tab whose instance stops, or that lands on another instance, shows "This session has
-    ended — reload to start again"; nothing was stored. Converter workers are stateless and scale freely behind
-    their compose service name.
+- One Docker image ships with v1: `Dockerfile`, python:3.14-slim, uv, the `step` extra, plus the shared libraries its
+  wheel loads (the build imports OCP to check them); no Inkscape, Xvfb or Ghostscript. It runs `slotfit serve
+  --public` as a non-root user.
+- v1 runs one instance. A tab's state lives in the process that served its page, over a websocket, so several
+  instances would need a proxy with sticky sessions; the README's deployment section says so in one paragraph. A tab
+  whose instance restarts shows "This session has ended — reload to start again"; nothing was stored.
 
 ## 11. Configuration
 
@@ -1211,14 +1148,14 @@ If `source.sha256` does not match the opened file, a warning says so and overrid
 Not part of the presets: `min_segment` 0.001 [mm] (shorter segments are dropped), `curve_tolerance` 0.01 [mm] (splines
 and Béziers are flattened this closely), `thickness_min` 0.8 and `thickness_max` 30 [mm] (plausible sheet
 thicknesses), `size_min` 5 and `size_max` 3 100 [mm] (plausible longest side of a whole design, for the unit guess,
-§4.1.8), `min_confidence` 0.5 (below this a feature or link starts off), `lead_in_max` 1.5 [mm] (longest slot lead-in
+§4.1.7), `min_confidence` 0.5 (below this a feature or link starts off), `lead_in_max` 1.5 [mm] (longest slot lead-in
 skipped by matching), `min_web` 0 [mm] (0 = max(1.5 mm, 0.5 × target); the thinnest web the checks accept, §7.8).
 
 ### 11.3 Stock thicknesses and hardware
 
 - `stock` (editable list): 1.5, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 19, 22, 25 mm and 1.5875, 3.175, 4.7625,
   6.35, 9.525, 12.7, 15.875, 19.05 mm (1/16″ … 3/4″). A value is **near** a stock thickness when within
-  max(0.1 mm, 3 %) of it. Used only for the score bonus (§5.2), the unit guess and the summary (§4.1.8).
+  max(0.1 mm, 3 %) of it. Used only for the score bonus (§5.2), the unit guess and the summary (§4.1.7).
 - `hardware` (editable list, marked "verify for your hardware"), ISO 273 medium clearance holes and ISO 4032 nuts:
 
   | size | clearance | nut across flats | nut thickness |
@@ -1271,9 +1208,9 @@ hardware: [ … ]        # Screw {size: M3, clearance: 3.4, nut_af: 5.5, nut_t: 
 ```
 
 `FeatureOverride {key: "", enabled: true, width_anchor: group, depth_anchor: group, own_clearance: false,
-clearance: 0.0, corners: group, blind: false, depth: 0.0, depth_rule: fixed, position: {mode: auto, edge: 0,
+clearance: 0.0, corners: group, blind: false, depth: 0.0, position: {mode: auto, edge: 0,
 reference: centre, k: 1.0}, screw: auto, screw_length: 0.0, keep: screw_length, mate: auto}` — `group` / `auto` /
-`0` mean "follow the group or detection"; `position.mode`: auto | off | manual; `depth_rule`: fixed | fraction;
+`0` mean "follow the group or detection"; `position.mode`: auto | off | manual;
 `mate`: auto (as detected) | none (no mate links) | the key of a feature on another part (replaces the detected links
 with a link to that feature; links work both ways, §5.7).
 
@@ -1281,37 +1218,34 @@ with a link to that feature; links work both ways, §5.7).
 
 Some settings belong to the computer or the deployment, not to a design. They form one Pydantic model,
 `HostSettings`, read from environment variables and from the command-line options named below, never from a project
-file. A project file that came with a download therefore cannot choose a program to run or a place to send files.
+file. A project file that came with a download therefore cannot choose a program to run.
 `extra="forbid"` refuses such keys in a project file (exit 2).
 
 | Variable | Option | Default | Meaning |
 |---|---|---|---|
-| `SLOTFIT_INKSCAPE`, `SLOTFIT_GHOSTSCRIPT`, `SLOTFIT_DWG2DXF` | — | `""` = find on `PATH` | converter program paths (§4.1.7) |
-| `SLOTFIT_CONVERT_TIMEOUT` | `convert-worker --timeout` | 60 [s] | time limit of one conversion |
-| `SLOTFIT_CONVERT_URL` | `--convert-url` | `""` = programs on this computer | the converter worker (§4.1.7) |
-| `SLOTFIT_CONVERT_TOKEN` | — | `""` = none | bearer token between the app and the worker |
+| `SLOTFIT_INKSCAPE`, `SLOTFIT_GHOSTSCRIPT`, `SLOTFIT_DWG2DXF` | — | `""` = find on `PATH` | converter program paths (§4.1.6) |
+| `SLOTFIT_CONVERT_TIMEOUT` | — | 60 [s] | time limit of one conversion |
 
 ## 12. Architecture
 
 ### 12.1 Repository and package
 
 ```
-pyproject.toml  uv.lock  LICENSE  README.md  Dockerfile  Dockerfile.convert  compose.yaml  .github/workflows/ci.yml
+pyproject.toml  uv.lock  LICENSE  README.md  Dockerfile  .github/workflows/ci.yml
 src/slotfit/
   __init__.py  __main__.py  cli.py  pipeline.py  settings.py  geom.py  parts.py  kerf.py  check.py
   render.py  report.py  font.py  files.py
-  importers/ (dxf, svg, pdf, hpgl, lightburn, step)  repair/  detect/  adjust/  corners/  templates/
+  importers/ (dxf, svg, pdf, lightburn, step)  repair/  detect/  adjust/  corners/  templates/
   exporters/  forms/  gui/
-  convert/ (backend, programs, importers, worker)   optional; the only code that runs external programs (§4.1.7)
+  convert/ (sandbox, programs, importers)   optional; the only code that runs external programs (§4.1.6)
   samples/  box-3mm.svg  egg-crate-3mm.dxf
-deploy/  compose.traefik.yaml  compose.nginx.yaml  nginx.conf          proxy presets for several app instances (§10)
 tests/  (one test module per module; tests/corpus/ with a README; tests/make_samples.py; tests/golden/;
         tests/fixtures/ with a writer per format for the fixtures of §13)
 docs/   SPEC.md  CHOICES.md  img/  diagrams/  ARCHITECTURE.md  DECISIONS.md  PROGRESS.md
 ```
 
 ```
-importers/ (dxf, svg, pdf, hpgl, lightburn, step) + convert/ (→ svg, pdf, dxf) ─► RawDrawing ─► repair/ (steps) ─► Drawing (parts, contours, pockets, loose, pass-through)
+importers/ (dxf, svg, pdf, lightburn, step) + convert/ (→ svg, pdf, dxf) ─► RawDrawing ─► repair/ (steps) ─► Drawing (parts, contours, pockets, loose, pass-through)
 templates/ (finger_box, tray, egg_crate, tab_box) ─────────► Drawing + Features ───────────────┐
                          detect/ (thickness, detectors, positions, mates) ─► Analysis (groups, features)
            settings (Project) ──► adjust ─► corners/ ─► kerf ─► check ─► Result
@@ -1322,8 +1256,8 @@ cli ─► pipeline ◄─ gui (page, viewer component, forms, Files)
 | Module | Role |
 |---|---|
 | `geom` | `Line`, `Arc`, `Contour` (closed list of segments with stable ids and a depth), intersections, offsets, bulge ↔ arc, Shapely conversion for validity/area/containment only |
-| `importers` | `Importer` protocol by suffix (and content for `.ai`); DXF, SVG, PDF/AI, HPGL, LightBurn, STEP/IGES (flat bodies, optional extra: the topology pass and body records, §4.1.6); units; layer rules; depth patterns; the format table for `slotfit formats` |
-| `convert` | optional, §4.1.7: the program table, the sandboxed local backend, the worker client and the `convert-worker` server, and the converter importers registered through the entry point; imports no geometry module and no NiceGUI |
+| `importers` | `Importer` protocol by suffix (and content for `.ai`); DXF, SVG, PDF/AI, LightBurn, STEP/IGES (flat bodies, optional extra: the topology pass and body records, §4.1.5); units; layer rules; depth patterns; the format table for `slotfit formats` |
+| `convert` | optional, §4.1.6: the program table, the sandbox, and the converter importers registered through the entry point; imports no geometry module and no NiceGUI |
 | `repair` | `RepairStep` registry; straightening, dominant directions, corner joining; quality presets and the hand-drawn offer; chaining with a spatial index; `Repair` records |
 | `parts` | contours → parts with holes and pockets; numbering; validity |
 | `templates` | `Template` registry; the four generators (§4.6); the test oracle |
@@ -1335,7 +1269,7 @@ cli ─► pipeline ◄─ gui (page, viewer component, forms, Files)
 | `font` | the single-stroke font (§7.7) |
 | `settings` | every Pydantic model a user edits, with YAML short forms; loading and saving the project file |
 | `pipeline` | `analyse(source, project) -> Analysis` and `apply(analysis, project) -> Result`, with the stage cache below and the part chunks of §12.4; `export(result, project) -> dict[str, bytes]` |
-| `files` | the `Files` interface (§10) and the cache it holds (§4.1.6) |
+| `files` | the `Files` interface (§10) |
 | `forms` | Pydantic models as NiceGUI forms (§12.2) |
 | `cli`, `gui` | thin; no geometry |
 
@@ -1344,7 +1278,7 @@ then the stages after it run too. Every stage is a pure function of its inputs, 
 
 | Stage | Inputs besides the previous stage's output |
 |---|---|
-| read | the file's bytes, `import.page`, `units`, `scale`, `curve_tolerance`. The STEP/IGES topology pass and conversions have their own cache keys (§4.1.6, §4.1.7), so a re-read repeats them only when their keys change |
+| read | the file's bytes, `import.page`, `units`, `scale`, `curve_tolerance`. The STEP/IGES topology pass and conversions have their own cache keys (§4.1.5, §4.1.6), so a re-read repeats them only when their keys change |
 | flatten (STEP/IGES) | `import.flat_angle`, `import.flat_distance`, `import.part_spacing` |
 | classify | `layers` |
 | repair, parts | `repair`; the repair tolerances `min_segment`, `dedupe_distance`, `straighten_tolerance`, `arc_fit_tolerance`, `angle_snap`, `join_tolerance`, `max_gap` |
@@ -1375,7 +1309,7 @@ Every registry is a dict filled by the package itself and by Python **entry poin
 class with a `key`, a `label`, a Pydantic `Settings` model (shown in Advanced automatically) and one method. Built-in
 plugins' settings are the fields of §11.4; how a third-party plugin's settings join the project model is the builder's
 choice (DECISIONS.md). A plugin that fails to load is an error naming it, never skipped. Unknown keys give "unknown X
-'y'; known: a, b, c". slotfit's own converter importers (§4.1.7) are registered through the `slotfit.importers` entry
+'y'; known: a, b, c". slotfit's own converter importers (§4.1.6) are registered through the `slotfit.importers` entry
 point too, so the package itself uses the plugin path.
 
 ### 12.4 Performance targets
@@ -1435,12 +1369,27 @@ has 20 000 segments, with kerf on. They check that:
 - **Detection.** Every template output detects design t with every feature enabled. A `tab_box` whose mortises are
   drawn 0.15 mm narrower gives `design` t and `design_gap` t − 0.15. A `finger_box` at 3 mm beside one at 6 mm gives
   the groups `3 mm sheet` and `6 mm sheet`, each holding its own box's features. A 3 mm slot in a 7 × 20 mm part is off.
+- **Formats.** Each template part set is written by test-side writers as DXF, SVG, PDF and LightBurn and must import
+  to the same geometry within 0.01 mm. STEP/IGES: the templates' parts are extruded to bodies with OpenCASCADE (one
+  with a pocket from the top, one with a pocket from the back, one chamfered, i.e. not flat, inside an assembly with a
+  placement) and must import as the same parts with the right thickness, pockets and back pocket, and the chamfered
+  body listed as skipped. A counting stub around the topology pass shows it runs once per file: after opening,
+  changing Drawing quality, `cluster_bandwidth`, `match_tolerance`, `flat_angle`, `part_spacing`, the thickness or the
+  machine settings runs no second pass, and re-opening the same bytes in the session runs none.
+- **Converters.** Tested with a stand-in program on `PATH` that writes a known SVG/PDF/DXF and records what it was
+  given. This covers the arguments, the timeout, the failure message, the `xvfb-run` wrapper, the cache and the
+  sandbox: the clean environment, the temporary `HOME`, the process tree ended on a timeout (no child left behind), and
+  the folder deleted. Under `serve --public` the converter formats are listed as unavailable and the stand-in never
+  runs. With the programs installed, EPS, WMF and EMF fixtures exported from a template SVG by Inkscape (export needs
+  no display) must import to the same geometry, EPS through Ghostscript and WMF/EMF through Inkscape. A real CorelDRAW
+  file and a DWG file cannot be generated with open tools: `tests/fixtures/external/` runs any `.cdr`/`.dwg` placed
+  there with an expectation file, like the corpus.
 - **Environment-dependent tests** are marked `needs_inkscape`, `needs_ghostscript`, `needs_step`, `needs_dwg2dxf` and
   skip **only** when that program or extra is missing — that is not weakening a test. The full CI job installs
   Inkscape, Xvfb, Ghostscript and the `step` extra, so they run there.
 - **Import boundary.** A test reads the imports of every module in `src/slotfit` with `ast` and checks these rules:
   - only `slotfit.convert` imports `subprocess`;
-  - `slotfit.convert` is reached only through its entry point, and from `cli` for the `convert-worker` command;
+  - `slotfit.convert` is reached only through its entry point;
   - `slotfit.convert` imports no geometry module and no NiceGUI;
   - only the STEP topology pass imports OCP;
   - only `gui` and `forms` import NiceGUI.
@@ -1517,8 +1466,8 @@ later (detection on the messiness fixtures, say) gains those assertions at that 
 3. DXF import, layer rules, depth layers, `RawDrawing`. — Formats (DXF).
 4. Repair with the quality presets and the hand-drawn offer; part building. — Messiness and Hand-drawn (repair only).
 5. SVG import with its cleaning. — Formats (SVG), Hostile files.
-6. PDF/AI, HPGL, LightBurn, STEP/IGES with the topology pass and its cache; the `convert` module with the local
-   backend; `slotfit formats`. — Formats, Converters (local), Import boundary.
+6. PDF/AI, LightBurn, STEP/IGES with the topology pass and its cache; the `convert` module; `slotfit formats`. —
+   Formats, Converters, Import boundary.
 7. Detection: measures, clustering, groups, the seven detectors, position links, confidence, mates, ids and keys; the
    unit guess. — Detection, Unit guess, Samples; detection in Messiness and Hand-drawn.
 8. Adjustment (§6.8) with wall squaring, position links, joint rollback and feature overrides by key; exporters with
@@ -1529,9 +1478,8 @@ later (detection on the messiness fixtures, say) gains those assertions at that 
 10. Blind housings, captive nuts, `slotfit coupon`. — Blind and nuts, coupon golden files.
 11. Project files: save and load, `--project`, manual tags, corner overrides. — Project files.
 12. GUI. — GUI.
-13. Online mode; the converter worker; `Dockerfile`, `Dockerfile.convert`, `compose.yaml`; the proxy presets in
-    `deploy/`. — Online, Converters (worker), and the Docker points of §16.
-14. Finish: README (what it is, install with `uv` and nothing else, the optional converter programs or worker,
+13. Online mode; `Dockerfile`. — Online, and the Docker point of §16.
+14. Finish: README (what it is, install with `uv` and nothing else, the optional converter programs, deployment,
     quickstart for GUI and CLI, screenshots of a sample made with Playwright, the safety and privacy notes, how to add
     corpus files), `CHANGELOG.md`, version 0.1.0 in `pyproject.toml`, a git tag `v0.1.0`. Nothing is published to a
     package index.
@@ -1546,16 +1494,13 @@ automatic through-to-blind conversion of a whole design, more templates only by 
   after the push where the session can read it.
 - The two samples and every template pass the Samples and Template oracle tests, and GUI export and CLI `fit` give
   byte-identical output; the corpus test passes on what is in `tests/corpus/`.
-- Every format of §4.1 imports its fixtures; converter formats where the program is installed, locally and through
-  the worker. The hand-drawn fixtures straighten and re-fit.
+- Every format of §4.1 imports its fixtures; converter formats where the program is installed. The hand-drawn
+  fixtures straighten and re-fit.
 - The standard GUI flow takes ≤ 5 interactions, and every repair, skipped feature, position link and problem of the
   messiness fixtures appears in the report and the GUI's lists (tests).
 - The online mode passes its limit and isolation tests.
-- Docker: both images build (the converter image with Inkscape, Xvfb and Ghostscript, and `dwg2dxf` where the
-  distribution has it); `compose.yaml` imports an EPS file through the worker; each preset in `deploy/` starts three
-  app instances and the worker, with a self-signed certificate in place of ACME, and the standard GUI flow passes ten
-  times in a row through it in Playwright. `nginx -t` accepts `nginx.conf`. Where the build environment has no
-  Docker, the files are written, `nginx -t` still runs, and the README and the final report say what was not run.
+- Docker: the image builds and, run, passes the standard GUI flow in Playwright. Where the build environment has no
+  Docker, the file is written and the README and the final report say it was not built there.
 - The performance targets of §12.4 hold at 5 000 and 50 000 segments.
 - The quality bar of §13 holds.
 
@@ -1574,13 +1519,13 @@ Each is specified in the section named; this list is the summary.
 - **In v1:** manual tagging, position links, captive nuts, pockets in the input, blind housings (router only, per
   feature, opt-in; a mated tab is shortened, §6.6).
 - **Defaults:** process `laser`; depth anchor `keep_outside`, asked once per file with finger edges (§6.3, §7.1).
-- **Formats:** native DXF, SVG, PDF/AI, HPGL, LightBurn and STEP/IGES flat bodies; the rest through separate programs
-  (§4.1). External programs run only in the optional, sandboxed `convert` module, locally or in a converter worker,
-  never in the public app; their paths are host settings (§4.1.7, §11.5). OpenCASCADE is read once per file, in a
-  separate process, into cached body records (§4.1.6).
+- **Formats:** native DXF, SVG, PDF/AI, LightBurn and STEP/IGES flat bodies; the rest through separate programs
+  (§4.1). External programs run only in the optional, sandboxed `convert` module on this computer, never in the online
+  app; their paths are host settings (§4.1.6, §11.5). OpenCASCADE is read once per file, in a
+  separate process, into cached body records (§4.1.5).
 - **Untrusted files:** importers never follow references outside the file; SVG is cleaned before parsing (§4.1.2).
 - **Imperfect drawings:** one *Drawing quality* field sets every repair and matching tolerance (§4.2); a unit offer
-  must make thickness and size plausible and is never automatic (§4.1.8).
+  must make thickness and size plausible and is never automatic (§4.1.7).
 - **Joints adjust together** or roll back together, and a rollback is an error (§6.8, §7.8).
 - **Scaling:** part chunks with a digest cache and spatial indexes keep cost linear to 50 000 segments (§12.4).
-- **Several online instances** need sticky sessions; Traefik (recommended) and nginx presets ship in `deploy/` (§10).
+- **Online:** one instance in one Docker image; several would need sticky sessions (§10).
