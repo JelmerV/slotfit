@@ -16,7 +16,7 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 
 - [x] 1. Skeleton: pyproject, uv lock, CI, LICENSE, README stub, ARCHITECTURE, DECISIONS, PROGRESS; settings models and forms
 - [x] 2. geom, font, the four templates with DXF/SVG export of a plain drawing; make_samples.py and the samples
-- [ ] 3. DXF import, layer rules, depth layers, RawDrawing
+- [x] 3. DXF import, layer rules, depth layers, RawDrawing
 - [ ] 4. Repair with quality presets and the hand-drawn offer; part building
 - [ ] 5. SVG import with its cleaning
 - [ ] 6. PDF/AI, LightBurn, STEP/IGES with the topology pass and cache; convert module; `slotfit formats`
@@ -31,7 +31,7 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 
 ## Next
 
-Milestone 3: DXF import, layer rules, depth layers, RawDrawing.
+Milestone 4: repair with the quality presets and the hand-drawn offer; part building.
 
 ## Half-finished
 

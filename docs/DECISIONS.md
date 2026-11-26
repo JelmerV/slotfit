@@ -18,3 +18,7 @@ Newest at the bottom; the milestone that made it in brackets.
 - [M2] SVG output puts the drawing's bounding-box lower-left at the page's lower-left (viewBox `0 0 W H`, no margin), so an SVG written and read again has the same coordinates when the drawing starts at the origin, as templates do.
 - [M2] Pass-through layers other than engraving get colour `#000000`; pass-through images are written as their outline box (the viewer and both exporters never copy image data).
 - [M2] DXF files register their CLASS entries in sorted order before writing, because ezdxf iterates a set there and the bytes would otherwise depend on Python's hash seed.
+- [M3] Classification order: the user's layer rules, then the format's own hint (SVG fill-only → engrave, LightBurn fill layer → engrave, STEP pockets), then the default pocket names, default globs and stroke colour, then cut.
+- [M3] A pocket layer whose name also contains `BACK` (e.g. slotfit's own `BACK_POCKET_Z6`) is read as a back pocket, so slotfit's output reads back as it was written.
+- [M3] The pocket depth in a layer name is the earliest number written as `Z6`, `6MM`, `_6` or `-6`; a rule `as: pocket` without a depth also reads it from the name.
+- [M3] DXF pass-through entities other than TEXT/MTEXT (DIMENSION, HATCH, LEADER) keep their virtual geometry as lines for the viewer and the output, on their original layer; IMAGE keeps its outline box (the image file is never read).
