@@ -1,0 +1,29 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1100' height='330' viewBox='0 0 1100 330'>
+<defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2937'/></marker><marker id='arrn' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#ea580c'/></marker><clipPath id='c1'><path d='M40,250 L278,250 L278,68 L40,68 Z'/></clipPath><clipPath id='c2'><path d='M330,250 L610,250 L610,68 L330,68 Z'/></clipPath></defs>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<path d='M40,250 L278,250 L278,68 L40,68 Z' fill='#ecd5ab' stroke='none' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M138,166 L180,166 L180,-30 L138,-30 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M40,250 L278,250 L278,68 L40,68 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M138,166 L180,166 L180,-30 L138,-30 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M138,166 L180,166 L180,-30 L138,-30 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c1)'/>
+<line x1='138' y1='110' x2='180' y2='110' stroke='#ea580c' stroke-width='1' marker-end='url(#arrn)' marker-start='url(#arrn)'/>
+<text x='159' y='102' font-size='12' text-anchor='middle' fill='#ea580c' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>≈ t</text>
+<text x='159' y='278' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>slot: gap ≈ t (width)</text>
+<path d='M330,250 L610,250 L610,68 L330,68 Z' fill='#ecd5ab' stroke='none' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M386,180 L554,180 L554,138 L386,138 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M330,250 L610,250 L610,68 L330,68 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M386,180 L554,180 L554,138 L386,138 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M386,180 L554,180 L554,138 L386,138 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c2)'/>
+<line x1='568' y1='180' x2='568' y2='138' stroke='#ea580c' stroke-width='1' marker-end='url(#arrn)' marker-start='url(#arrn)'/>
+<text x='568' y='154' font-size='12' text-anchor='middle' fill='#ea580c' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'></text>
+<text x='585.5' y='164' font-size='12' text-anchor='middle' fill='#ea580c' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>≈ t</text>
+<text x='470' y='278' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>mortise: short side ≈ t</text>
+<path d='M650,208 L706,208 L706,250 L762,250 L762,208 L818,208 L818,250 L874,250 L874,208 L930,208 L930,68 L650,68 Z' fill='#ecd5ab' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<line x1='958' y1='250' x2='958' y2='208' stroke='#ea580c' stroke-width='1' marker-end='url(#arrn)' marker-start='url(#arrn)'/>
+<text x='958' y='224' font-size='12' text-anchor='middle' fill='#ea580c' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'></text>
+<text x='975.5' y='234' font-size='12' text-anchor='middle' fill='#ea580c' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>≈ t</text>
+<line x1='650' y1='250' x2='930' y2='250' stroke='#9ca3af' stroke-width='1.2' stroke-dasharray='4 4'/>
+<text x='790' y='278' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>finger edge: step ≈ t (depth)</text>
+<text x='550' y='30' font-size='15' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>What detection looks for: another sheet of thickness t passes through or sits in this one</text>
+<text x='550' y='52' font-size='13' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Gap measures set widths, step measures set depths; a distance of k·t to an edge is a position link (k = ½, 1, 1½, 2)</text>
+</svg>

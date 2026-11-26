@@ -1,0 +1,29 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='370' viewBox='0 0 1000 370'>
+<defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2937'/></marker><marker id='arrn' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#ea580c'/></marker></defs>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<path d='M50,270 L242,270' fill='none' stroke='#1f2937' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M242,267.6 L242,110' fill='none' stroke='#1f2937' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M242,110 L50,110' fill='none' stroke='#1f2937' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M242,108.4 L130,108.4' fill='none' stroke='#dc2626' stroke-width='1.2' stroke-linejoin='round'/>
+<path d='M50,110 L50,270' fill='none' stroke='#1f2937' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M178,190 L175.56,177.75 L168.63,167.37 L158.25,160.44 L146,158 L133.75,160.44 L123.37,167.37 L116.44,177.75 L114,190 L116.44,202.25 L123.37,212.63 L133.75,219.56 L146,222 L158.25,219.56 L168.63,212.63 L175.56,202.25 L178,190' fill='none' stroke='#1f2937' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M242,270 L434,270 L434,110 L242,110' fill='none' stroke='#1f2937' stroke-width='1.4' stroke-linejoin='round'/>
+<circle cx='242' cy='270' r='4' fill='none' stroke='#dc2626' stroke-width='1.6'/>
+<circle cx='242' cy='267.6' r='4' fill='none' stroke='#dc2626' stroke-width='1.6'/>
+<text x='146' y='98' font-size='12' text-anchor='middle' fill='#dc2626' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>double line</text>
+<text x='290' y='292' font-size='12' text-anchor='middle' fill='#dc2626' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>gap 0.6 mm</text>
+<text x='146' y='236' font-size='11' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>16 short lines</text>
+<text x='338' y='194' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>shared edge</text>
+<text x='242' y='70' font-size='15' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>As downloaded</text>
+<line x1='470' y1='190' x2='530' y2='190' stroke='#1f2937' stroke-width='2' marker-end='url(#arr)'/>
+<path d='M560,270 L744,270 L744,110 L560,110 Z' fill='#ecd5ab' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M680,190 L679.85,186.86 L679.39,183.76 L678.62,180.71 L677.56,177.75 L676.22,174.92 L674.61,172.22 L672.74,169.7 L670.63,167.37 L668.3,165.26 L665.78,163.39 L663.08,161.78 L660.25,160.44 L657.29,159.38 L654.24,158.61 L651.14,158.15 L648,158 L644.86,158.15 L641.76,158.61 L638.71,159.38 L635.75,160.44 L632.92,161.78 L630.22,163.39 L627.7,165.26 L625.37,167.37 L623.26,169.7 L621.39,172.22 L619.78,174.92 L618.44,177.75 L617.38,180.71 L616.61,183.76 L616.15,186.86 L616,190 L616.15,193.14 L616.61,196.24 L617.38,199.29 L618.44,202.25 L619.78,205.08 L621.39,207.78 L623.26,210.3 L625.37,212.63 L627.7,214.74 L630.22,216.61 L632.92,218.22 L635.75,219.56 L638.71,220.62 L641.76,221.39 L644.86,221.85 L648,222 L651.14,221.85 L654.24,221.39 L657.29,220.62 L660.25,219.56 L663.08,218.22 L665.78,216.61 L668.3,214.74 L670.63,212.63 L672.74,210.3 L674.61,207.78 L676.22,205.08 L677.56,202.25 L678.62,199.29 L679.39,196.24 L679.85,193.14 L680,190 Z' fill='#ffffff' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M760,270 L944,270 L944,110 L760,110 Z' fill='#ecd5ab' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<text x='652' y='262' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>P1</text>
+<text x='852' y='262' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>P2</text>
+<text x='752' y='70' font-size='15' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>After repair (each fix listed)</text>
+<text x='560' y='296' font-size='12' text-anchor='start' fill='#16a34a' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>✓ 0.6 mm gap closed (offered: above the join tolerance)</text>
+<text x='560' y='313' font-size='12' text-anchor='start' fill='#16a34a' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>✓ double line removed</text>
+<text x='560' y='330' font-size='12' text-anchor='start' fill='#16a34a' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>✓ 16 lines → 1 arc</text>
+<text x='560' y='347' font-size='12' text-anchor='start' fill='#16a34a' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>✓ shared edge split: P1 and P2 each closed</text>
+</svg>

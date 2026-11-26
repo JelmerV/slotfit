@@ -1,0 +1,25 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='370' viewBox='0 0 1000 370'>
+<defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2937'/></marker><marker id='arrn' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#ea580c'/></marker><clipPath id='c1'><path d='M80,300 L304,300 L304,132 L80,132 Z'/></clipPath></defs>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<path d='M80,300 L304,300 L304,132 L80,132 Z' fill='#ecd5ab' stroke='none' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M164,244 L224.2,244 L224.2,-120 L164,-120 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M80,300 L304,300 L304,132 L80,132 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M164,244 L224.2,244 L224.2,-120 L164,-120 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M164,244 L224.2,244 L224.2,-120 L164,-120 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M166.1,244 L222.1,244 L222.1,104 L166.1,104 Z' fill='#3b82f6' fill-opacity='0.3' stroke='#3b82f6' stroke-width='1' stroke-linejoin='round'/>
+<line x1='164' y1='265' x2='224.2' y2='265' stroke='#1f2937' stroke-width='1' marker-end='url(#arr)' marker-start='url(#arr)'/>
+<text x='194.1' y='285' font-size='12' text-anchor='middle' fill='#1f2937' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>w = t + clearance</text>
+<text x='192' y='76' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>fit: press / snug / slip / loose</text>
+<text x='192' y='94' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>clearance per process (SPEC §6.5)</text>
+<path d='M560,300 L868,300 L868,132 L560,132 Z' fill='#ecd5ab' stroke='#9ca3af' stroke-width='1.4' stroke-linejoin='round' stroke-dasharray='5 4'/>
+<path d='M551.6,308.4 L876.4,308.4 L876.4,123.6 L551.6,123.6 Z' fill='none' stroke='#ea580c' stroke-width='2' stroke-linejoin='round'/>
+<path d='M672,244 L756,244 L756,188 L672,188 Z' fill='#ffffff' stroke='#9ca3af' stroke-width='1.4' stroke-linejoin='round' stroke-dasharray='5 4'/>
+<path d='M680.4,235.6 L747.6,235.6 L747.6,196.4 L680.4,196.4 Z' fill='none' stroke='#ea580c' stroke-width='2' stroke-linejoin='round'/>
+<text x='714' y='76' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>kerf: outlines grow, holes shrink by kerf/2</text>
+<text x='714' y='94' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>laser only, when its software does not compensate</text>
+<text x='500' y='30' font-size='15' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Fit and kerf (exaggerated)</text>
+<line x1='360' y1='352' x2='382' y2='352' stroke='#9ca3af' stroke-width='2' stroke-dasharray='5 4'/>
+<text x='390' y='356' font-size='13' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>drawn</text>
+<line x1='436' y1='352' x2='458' y2='352' stroke='#ea580c' stroke-width='2.4'/>
+<text x='466' y='356' font-size='13' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>written</text>
+</svg>

@@ -1,0 +1,45 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='900' height='330' viewBox='0 0 900 330'>
+<defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2937'/></marker><marker id='arrn' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#ea580c'/></marker></defs>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<line x1='70' y1='270' x2='850' y2='270' stroke='#1f2937' stroke-width='1.2'/>
+<rect x='127.86' y='270' width='18' height='0' rx='0' fill='#3b82f6' stroke='none' stroke-width='1.2'/>
+<rect x='127.86' y='257.6' width='18' height='12.4' rx='0' fill='#ea580c' stroke='none' stroke-width='1.2'/>
+<rect x='194.71' y='263.8' width='18' height='6.2' rx='0' fill='#3b82f6' stroke='none' stroke-width='1.2'/>
+<rect x='194.71' y='263.8' width='18' height='0' rx='0' fill='#ea580c' stroke='none' stroke-width='1.2'/>
+<rect x='267.14' y='133.6' width='18' height='136.4' rx='0' fill='#3b82f6' stroke='none' stroke-width='1.2'/>
+<rect x='267.14' y='133.6' width='18' height='0' rx='0' fill='#ea580c' stroke='none' stroke-width='1.2'/>
+<rect x='283.86' y='257.6' width='18' height='12.4' rx='0' fill='#3b82f6' stroke='none' stroke-width='1.2'/>
+<rect x='283.86' y='108.8' width='18' height='148.8' rx='0' fill='#ea580c' stroke='none' stroke-width='1.2'/>
+<rect x='451' y='263.8' width='18' height='6.2' rx='0' fill='#3b82f6' stroke='none' stroke-width='1.2'/>
+<rect x='451' y='257.6' width='18' height='6.2' rx='0' fill='#ea580c' stroke='none' stroke-width='1.2'/>
+<rect x='618.14' y='245.2' width='18' height='24.8' rx='0' fill='#3b82f6' stroke='none' stroke-width='1.2'/>
+<rect x='618.14' y='245.2' width='18' height='0' rx='0' fill='#ea580c' stroke='none' stroke-width='1.2'/>
+<rect x='751.86' y='270' width='18' height='0' rx='0' fill='#3b82f6' stroke='none' stroke-width='1.2'/>
+<rect x='751.86' y='263.8' width='18' height='6.2' rx='0' fill='#ea580c' stroke='none' stroke-width='1.2'/>
+<line x1='70' y1='270' x2='70' y2='275' stroke='#1f2937' stroke-width='1.2'/>
+<text x='70' y='292' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>1 mm</text>
+<line x1='181.43' y1='270' x2='181.43' y2='275' stroke='#1f2937' stroke-width='1.2'/>
+<text x='181.43' y='292' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>2 mm</text>
+<line x1='292.86' y1='270' x2='292.86' y2='275' stroke='#1f2937' stroke-width='1.2'/>
+<text x='292.86' y='292' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>3 mm</text>
+<line x1='404.29' y1='270' x2='404.29' y2='275' stroke='#1f2937' stroke-width='1.2'/>
+<text x='404.29' y='292' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>4 mm</text>
+<line x1='515.71' y1='270' x2='515.71' y2='275' stroke='#1f2937' stroke-width='1.2'/>
+<text x='515.71' y='292' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>5 mm</text>
+<line x1='627.14' y1='270' x2='627.14' y2='275' stroke='#1f2937' stroke-width='1.2'/>
+<text x='627.14' y='292' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>6 mm</text>
+<line x1='738.57' y1='270' x2='738.57' y2='275' stroke='#1f2937' stroke-width='1.2'/>
+<text x='738.57' y='292' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>7 mm</text>
+<line x1='850' y1='270' x2='850' y2='275' stroke='#1f2937' stroke-width='1.2'/>
+<text x='850' y='292' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>8 mm</text>
+<rect x='259.43' y='40' width='50.14' height='230' rx='6' fill='none' stroke='#16a34a' stroke-width='1.6' stroke-dasharray='6 4'/>
+<text x='320.71' y='70' font-size='13' text-anchor='start' fill='#16a34a' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>cluster t₀ = 3.0 mm: 48 measures,</text>
+<text x='320.71' y='88' font-size='13' text-anchor='start' fill='#16a34a' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>slots (2.85) and fingers (3.00) together</text>
+<text x='320.71' y='106' font-size='13' text-anchor='start' fill='#16a34a' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>→ built-in fit −0.15 mm reported</text>
+<text x='627.14' y='230' font-size='12' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>6 mm: 4 — offered as an alternative</text>
+<text x='450' y='24' font-size='15' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Design thickness estimate (illustration)</text>
+<rect x='70' y='301' width='22' height='14' rx='0' fill='#3b82f6' stroke='none' stroke-width='1.2'/>
+<text x='100' y='312' font-size='13' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>gap measures (widths)</text>
+<rect x='261.2' y='301' width='22' height='14' rx='0' fill='#ea580c' stroke='none' stroke-width='1.2'/>
+<text x='291.2' y='312' font-size='13' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>step measures (depths)</text>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1160' height='300' viewBox='0 0 1160 300'>
+<defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2937'/></marker><marker id='arrn' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#ea580c'/></marker><clipPath id='c1'><path d='M320,230 L518,230 L518,164 L320,164 Z'/></clipPath><clipPath id='c2'><path d='M620,230 L818,230 L818,142 L620,142 Z'/></clipPath></defs>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<path d='M40,230 L75.2,230 L75.2,221.2 L110.4,221.2 L110.4,230 L145.6,230 L145.6,221.2 L180.8,221.2 L180.8,230 L216,230 L216,230 L216,193.33 L207.2,193.33 L207.2,156.67 L216,156.67 L216,120 L216,120 L180.8,120 L180.8,128.8 L145.6,128.8 L145.6,120 L110.4,120 L110.4,128.8 L75.2,128.8 L75.2,120 L40,120 L40,120 L40,156.67 L48.8,156.67 L48.8,193.33 L40,193.33 L40,230 Z' fill='#ecd5ab' stroke='#7c5a2a' stroke-width='1.4' stroke-linejoin='round'/>
+<text x='128' y='256' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>finger_box</text>
+<text x='128' y='274' font-size='11' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>size, outside/inside, t, finger width, top</text>
+<path d='M320,230 L518,230 L518,164 L320,164 Z' fill='#ecd5ab' stroke='none' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M383.8,197 L392.6,197 L392.6,142 L383.8,142 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M449.8,197 L458.6,197 L458.6,142 L449.8,142 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M320,230 L518,230 L518,164 L320,164 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M383.8,197 L392.6,197 L392.6,142 L383.8,142 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M383.8,197 L392.6,197 L392.6,142 L383.8,142 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M449.8,197 L458.6,197 L458.6,142 L449.8,142 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M449.8,197 L458.6,197 L458.6,142 L449.8,142 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c1)'/>
+<text x='419' y='256' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>tray</text>
+<text x='419' y='274' font-size='11' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>size, outside/inside, t, rows, columns</text>
+<text x='419' y='156' font-size='11' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>divider with slots</text>
+<path d='M620,230 L818,230 L818,142 L620,142 Z' fill='#ecd5ab' stroke='none' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M655.2,186 L664,186 L664,98 L655.2,98 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M714.6,186 L723.4,186 L723.4,98 L714.6,98 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M774,186 L782.8,186 L782.8,98 L774,98 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M620,230 L818,230 L818,142 L620,142 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M655.2,186 L664,186 L664,98 L655.2,98 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M655.2,186 L664,186 L664,98 L655.2,98 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M714.6,186 L723.4,186 L723.4,98 L714.6,98 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M714.6,186 L723.4,186 L723.4,98 L714.6,98 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M774,186 L782.8,186 L782.8,98 L774,98 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M774,186 L782.8,186 L782.8,98 L774,98 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c2)'/>
+<text x='719' y='256' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>egg_crate</text>
+<text x='719' y='274' font-size='11' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>size, t, cells along L, cells along W</text>
+<path d='M1109.2,230 L1109.2,208 L1118,208 L1118,186 L1109.2,186 L1109.2,164 L1118,164 L1118,142 L1109.2,142 L1109.2,120 L928.8,120 L928.8,142 L920,142 L920,164 L928.8,164 L928.8,186 L920,186 L920,208 L928.8,208 L928.8,230 Z' fill='#ecd5ab' stroke='#7c5a2a' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M959.6,221.2 L1003.6,221.2 L1003.6,212.4 L959.6,212.4 Z' fill='#ffffff' stroke='#7c5a2a' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M1034.4,221.2 L1078.4,221.2 L1078.4,212.4 L1034.4,212.4 Z' fill='#ffffff' stroke='#7c5a2a' stroke-width='1.4' stroke-linejoin='round'/>
+<text x='1019' y='204.4' font-size='11' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>mortises for the raised bottom</text>
+<text x='1019' y='256' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>tab_box</text>
+<text x='1019' y='274' font-size='11' text-anchor='middle' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>size, outside/inside, t, tabs, fastening</text>
+<text x='580' y='30' font-size='15' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Templates: at most six visible fields each; the rest is Advanced</text>
+</svg>

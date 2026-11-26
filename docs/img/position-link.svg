@@ -1,0 +1,33 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='380' viewBox='0 0 1000 380'>
+<defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2937'/></marker><marker id='arrn' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#ea580c'/></marker><clipPath id='c1'><path d='M80,300 L430,300 L430,100 L80,100 Z'/></clipPath><clipPath id='c2'><path d='M550,330 L900,330 L900,100 L550,100 Z'/></clipPath></defs>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<path d='M80,300 L430,300 L430,100 L80,100 Z' fill='#ecd5ab' stroke='none' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M130,255 L380,255 L380,210 L130,210 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M80,300 L430,300 L430,100 L80,100 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M130,255 L380,255 L380,210 L130,210 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M130,255 L380,255 L380,210 L130,210 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c1)'/>
+<path d='M130,270 L380,270 L380,240 L130,240 Z' fill='none' stroke='#9ca3af' stroke-width='1.4' stroke-linejoin='round' stroke-dasharray='5 4'/>
+<line x1='65' y1='300' x2='445' y2='300' stroke='#9ca3af' stroke-width='1.2' stroke-dasharray='5 4'/>
+<line x1='400' y1='300' x2='400' y2='255' stroke='#ea580c' stroke-width='1' marker-end='url(#arrn)' marker-start='url(#arrn)'/>
+<text x='434' y='283.5' font-size='12' text-anchor='middle' fill='#ea580c' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>k·t = 9</text>
+<line x1='60' y1='255' x2='60' y2='210' stroke='#1f2937' stroke-width='1' marker-end='url(#arr)' marker-start='url(#arr)'/>
+<text x='48' y='238.5' font-size='12' text-anchor='middle' fill='#1f2937' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>t</text>
+<text x='255' y='86' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>keep_outside: edge stays, mortise moves in</text>
+<path d='M550,330 L900,330 L900,100 L550,100 Z' fill='#ecd5ab' stroke='none' stroke-width='1.4' stroke-linejoin='round'/>
+<path d='M600,285 L850,285 L850,240 L600,240 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M550,330 L900,330 L900,100 L550,100 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round'/>
+<path d='M600,285 L850,285 L850,240 L600,240 Z' fill='#ffffff' stroke='none' stroke-width='1.4' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M600,285 L850,285 L850,240 L600,240 Z' fill='none' stroke='#7c5a2a' stroke-width='1.6' stroke-linejoin='round' clip-path='url(#c2)'/>
+<path d='M600,270 L850,270 L850,240 L600,240 Z' fill='none' stroke='#9ca3af' stroke-width='1.4' stroke-linejoin='round' stroke-dasharray='5 4'/>
+<line x1='535' y1='300' x2='915' y2='300' stroke='#9ca3af' stroke-width='1.2' stroke-dasharray='5 4'/>
+<line x1='870' y1='330' x2='870' y2='285' stroke='#ea580c' stroke-width='1' marker-end='url(#arrn)' marker-start='url(#arrn)'/>
+<text x='904' y='313.5' font-size='12' text-anchor='middle' fill='#ea580c' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>k·t = 9</text>
+<line x1='530' y1='285' x2='530' y2='240' stroke='#1f2937' stroke-width='1' marker-end='url(#arr)' marker-start='url(#arr)'/>
+<text x='518' y='268.5' font-size='12' text-anchor='middle' fill='#1f2937' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>t</text>
+<text x='725' y='86' font-size='14' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>keep_inside: far wall stays, edge moves out 2Δ</text>
+<text x='500' y='30' font-size='15' text-anchor='middle' fill='#1f2937' font-weight='bold' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>Position link: a base plate with a mortise one thickness (k = 1) in from its edge; 6 → 9 mm</text>
+<line x1='350' y1='54' x2='372' y2='54' stroke='#9ca3af' stroke-width='2' stroke-dasharray='5 4'/>
+<text x='380' y='58' font-size='13' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>drawn</text>
+<line x1='426' y1='54' x2='448' y2='54' stroke='#ea580c' stroke-width='2.4'/>
+<text x='456' y='58' font-size='13' text-anchor='start' fill='#6b7280' font-weight='normal' xml:space='preserve' font-family='Inter, Segoe UI, Helvetica, Arial, sans-serif'>link</text>
+</svg>
