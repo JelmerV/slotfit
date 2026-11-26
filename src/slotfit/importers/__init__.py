@@ -15,8 +15,9 @@ IMPORTERS: Registry[Importer] = Registry("importer", "slotfit.importers")
 
 def _register_builtins() -> None:
     from slotfit.importers.dxf import DxfImporter
+    from slotfit.importers.svg import SvgImporter
 
-    builtins: list[Importer] = [DxfImporter()]
+    builtins: list[Importer] = [DxfImporter(), SvgImporter()]
     for imp in builtins:
         IMPORTERS.add(imp.key, imp)
 

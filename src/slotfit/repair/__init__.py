@@ -12,7 +12,7 @@ import statistics
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from slotfit.geom import Contour, Line, Segment, angle_of, dist, merge_collinear_lines
+from slotfit.geom import Arc, Contour, Line, Segment, angle_of, circle_arcs, dist, merge_collinear_lines
 from slotfit.importers.base import RawDrawing
 from slotfit.importers.layers import Classified, classify
 from slotfit.model import Drawing, LooseChain, Offer, PassThrough, Problem, RepairRecord
@@ -27,6 +27,7 @@ HAND_DRAWN_SHARE = 0.20
 HAND_DRAWN_GAP = 0.1  # [mm] median gap at the open ends
 AREA_EPS = 1e-9  # [mm²] faces smaller than this are not contours
 EXACT_MERGE = 1e-9
+CIRCLE_SAME = 1e-7  # relative: arcs of one circle when centres and radii agree this closely
 
 
 class SplitShared:
@@ -212,7 +213,7 @@ def build_contours(items: list[Item], split_shared: bool) -> tuple[list[list[Seg
         for h in cyc:
             use[h // 2] += 1
     shared = sum(1 for n in use.values() if n >= 2)
-    contours: list[list[Segment]] = [merge_collinear_lines(s, None, EXACT_MERGE)[0] for s in simple]
+    contours: list[list[Segment]] = [_canonical_circle(merge_collinear_lines(s, None, EXACT_MERGE)[0]) for s in simple]
     taken: set[int] = set()
     for cyc in bounded:
         if not split_shared and any(h // 2 in taken for h in cyc):
@@ -221,9 +222,29 @@ def build_contours(items: list[Item], split_shared: bool) -> tuple[list[list[Seg
         taken.update(h // 2 for h in cyc)
         segs_c = [half_segment(g, h) for h in cyc]
         merged, _ = merge_collinear_lines(segs_c, None, EXACT_MERGE)
-        contours.append(merged)
+        contours.append(_canonical_circle(merged))
     chains = open_chains(g, dangling) if dangling else []
     return contours, chains, shared if split_shared else 0
+
+
+def _canonical_circle(segs: list[Segment]) -> list[Segment]:
+    """A closed contour made only of arcs of one circle becomes two half arcs split at the leftmost point."""
+    if not segs or not all(isinstance(s, Arc) for s in segs):
+        return segs
+    first = segs[0]
+    assert isinstance(first, Arc)
+    r0 = first.radius
+    for s in segs:
+        assert isinstance(s, Arc)
+        if (
+            dist(s.c, first.c) > CIRCLE_SAME * max(1.0, r0)
+            or abs(s.radius - r0) > CIRCLE_SAME * max(1.0, r0)
+            or s.ccw != first.ccw
+        ):
+            return segs
+    if abs(sum(abs(s.sweep) for s in segs if isinstance(s, Arc)) - 2 * math.pi) > 1e-6:
+        return segs
+    return circle_arcs(first.c, r0, first.ccw)
 
 
 def simple_loops(g: Graph, active: set[int]) -> list[list[int]]:

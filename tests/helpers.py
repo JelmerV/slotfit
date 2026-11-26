@@ -61,3 +61,33 @@ def assert_same_segments(a: list[Segment], b: list[Segment], tol: float) -> None
 
 def drawing_segments(d: Drawing) -> list[Segment]:
     return [s for p in d.parts for c in p.contours for s in c.segs]
+
+
+def sample_points(segs: list[Segment], step: float = 0.5) -> list[Pt]:
+    pts: list[Pt] = []
+    for s in segs:
+        n = max(1, math.ceil(s.length / step))
+        pts.extend(s.point_at(k / n) for k in range(n + 1))
+    return pts
+
+
+def max_distance(a: list[Segment], b: list[Segment]) -> float:
+    """The largest distance from a point on a to the nearest segment of b (sampled every 0.5 mm)."""
+    from slotfit.geom import closest_point
+    from slotfit.repair.graph import BoxGrid
+
+    index = BoxGrid(5.0)
+    for i, t in enumerate(b):
+        index.add(i, t.bbox())
+    worst = 0.0
+    for p in sample_points(a):
+        near = index.query((p[0] - 0.5, p[1] - 0.5, p[0] + 0.5, p[1] + 0.5))
+        d = min((math.dist(p, closest_point(p, b[i])) for i in near), default=math.inf)
+        worst = max(worst, d)
+    return worst
+
+
+def assert_same_geometry(a: list[Segment], b: list[Segment], tol: float) -> None:
+    """Both ways: every point of a is within tol of b and every point of b within tol of a."""
+    ab, ba = max_distance(a, b), max_distance(b, a)
+    assert ab <= tol and ba <= tol, f"geometry differs: {ab:.6f} / {ba:.6f} mm"

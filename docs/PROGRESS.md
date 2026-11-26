@@ -18,7 +18,7 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 2. geom, font, the four templates with DXF/SVG export of a plain drawing; make_samples.py and the samples
 - [x] 3. DXF import, layer rules, depth layers, RawDrawing
 - [x] 4. Repair with quality presets and the hand-drawn offer; part building
-- [ ] 5. SVG import with its cleaning
+- [x] 5. SVG import with its cleaning
 - [ ] 6. PDF/AI, LightBurn, STEP/IGES with the topology pass and cache; convert module; `slotfit formats`
 - [ ] 7. Detection, unit guess
 - [ ] 8. Adjustment; exporters with layer templates and per-part files; report and compare SVG; `inspect`, `fit`, `new`
@@ -31,7 +31,7 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 
 ## Next
 
-Milestone 5: SVG import with its cleaning (and the SVG messiness fixtures: 72/90/96 dpi, nested transforms; the box sample's repair test).
+Milestone 6: PDF/AI, LightBurn, STEP/IGES (topology pass in a process, cache), the convert module, `slotfit formats`. Pending at a later milestone: the viewer-SVG assertion of the hostile test (M8, when render exists).
 
 ## Half-finished
 

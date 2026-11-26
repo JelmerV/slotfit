@@ -50,7 +50,7 @@ def test_svg_in_mm_with_layers_and_colours() -> None:
     assert 'inkscape:groupmode="layer" inkscape:label="CUT" id="CUT" stroke="#ff0000" stroke-width="0.1" fill="none"' in text
     numbers = [n for d in re.findall(r' d="([^"]+)"', text) for n in re.findall(r"-?\d+\.\d+", d)]
     assert numbers and all(len(n.split(".")[1]) == 4 for n in numbers)
-    assert " A 1.7000 1.7000 0 0 " in text
+    assert " A 1.7000 1.7000 0 0 1 " in text  # the holes run clockwise: SVG's positive sweep once Y points down
 
 
 def test_layer_templates_and_presets() -> None:

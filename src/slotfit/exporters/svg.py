@@ -45,7 +45,7 @@ def path_data(segs: list[Segment], closed: bool, f: Frame) -> str:
         if isinstance(s, Arc):
             r = num(s.radius)
             large = 1 if abs(s.sweep) > LARGE_ARC + 1e-12 else 0
-            sweep = 1 if s.ccw else 0  # counter-clockwise in Y-up is clockwise on screen: SVG's positive sweep
+            sweep = 0 if s.ccw else 1  # counter-clockwise in Y-up is SVG's negative-angle direction once Y points down
             if abs(abs(s.sweep) - 2 * math.pi) < 1e-9:
                 mid = s.point_at(0.5)
                 parts.append(f"A {r} {r} 0 1 {sweep} {f.pt(mid)}")
