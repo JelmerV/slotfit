@@ -1,6 +1,6 @@
 # slotfit — Specification
 
-> **Status:** draft 7 (2026-11-26), complete and ready to build. MIT licence.
+> **Status:** draft 8 (2026-11-26), complete and ready to build. MIT licence.
 >
 > **Illustrated:** [CHOICES.md](CHOICES.md) explains every design and configuration choice with diagrams (`img/`,
 > drawn by `diagrams/make_diagrams.py` from the same formulas as this spec). Where this spec and CHOICES.md differ,
@@ -28,7 +28,7 @@ template ───────────────────────�
 ## 1. Goals and non-goals
 
 ### 1.1 Goals
-1. **Open what people download, and make it sound.** DXF, SVG, PDF/AI, HPGL, LightBurn, STEP/IGES (flat bodies),
+1. **Open what people download, and make it sound.** DXF, SVG, PDF/AI, LightBurn, STEP/IGES (flat bodies),
    and through a converter CorelDRAW, EPS, WMF/EMF and DWG (§4.1). Disjoint lines, gaps, double lines, splines,
    blocks, odd units, shared edges and even traced or hand-drawn wobbly lines become straight, closed parts (§4.2), and
    every repair is listed, never silent.
@@ -42,7 +42,7 @@ template ───────────────────────�
    the mating part hides them (§7.5), including invisible reliefs in blind housings.
 6. **Robust output.** Valid closed contours, true arcs where possible, depths on layers, deterministic files, and a
    check that refuses to call a result good when a slot became narrower than the cutter, two features collided or the
-   two sides of a joint no longer match (§6.8).
+   two sides of a joint no longer match (§7.8).
 7. **Small and extendable.** New feature kinds, corner styles, templates, importers and exporters plug in through
    registries with their own settings models, so the form grows without new UI code — and without growing the
    default form (§1.3).
@@ -60,7 +60,7 @@ template ───────────────────────�
   (§6.6).
 - Curved slot walls, dovetails, angled fingers, living hinges, output units other than mm.
 - Raster images (PNG, JPG, BMP): refused with "trace it to vectors first". Mesh formats (STL, 3MF, OBJ): later.
-- Parsing CorelDRAW or DWG files natively (both are closed formats): they go through an external converter (§4.1.7).
+- Parsing CorelDRAW or DWG files natively (both are closed formats): they go through an external converter (§4.1.6).
 - Writing 3D files: STEP and IGES are input only.
 
 ### 1.3 Keeping it simple (a rule, not a wish)
@@ -90,25 +90,24 @@ their stock. Not a CAD user. Also a workshop that batch-converts a library of de
 | Command | Arguments and options |
 |---|---|
 | `slotfit [gui] [FILE]` | opens the GUI, optionally with a design or a `.slotfit.yaml`; `--port 8080`, `--no-browser` |
-| `slotfit serve --public` | the online mode (§10); `--host 0.0.0.0`, `--port 8080`, `--max-upload 10` [MB], `--session-ttl 3600` [s], `--max-jobs 4`, `--job-timeout 10` [s], `--convert-url URL` (the converter worker; without it the converter formats are unavailable) |
-| `slotfit convert-worker` | the converter worker (§4.1.7); `--host 127.0.0.1`, `--port 8081`, `--max-upload 10` [MB], `--max-jobs 2`, `--timeout 60` [s] |
-| `slotfit formats` | lists every format of §4.1 with its suffixes and how it is read here: built in, a program on this computer (path and version), the converter worker, or unavailable (what to install) |
-| `slotfit inspect FILE` | `--project P`, `--quality Q`, `--page N`, `-o DIR` (default `.`): prints the summary and writes `<stem>.report.md` and `<stem>.report.svg` |
-| `slotfit fit FILE` | `--project P`; `--quality precise\|normal\|rough\|hand_drawn`; `--page N` (PDF); `--thickness T` (target of every group); `--group NAME=T` (repeatable, per group); `--design T` (skip detection, one group at T); `--fit press\|snug\|slip\|loose\|<number>` (a number is a custom clearance); `--anchor outside\|inside`; `--process laser\|router\|none`; `--tool D`; `--corners auto\|dogbone\|tbone\|none`; `--allowance U`; `--kerf K`; `--format same\|dxf\|svg\|part-dxf`; `--layers cam\|simple`; `--force`; `-o DIR` (required) |
+| `slotfit serve --public` | the online mode (§10; `--public` is required); `--host 0.0.0.0`, `--port 8080`, `--max-upload 10` [MB], `--session-ttl 3600` [s], `--max-jobs 4`, `--job-timeout 10` [s]; the converter formats are unavailable online |
+| `slotfit formats` | lists every format of §4.1 with its suffixes and how it is read here: built in, a program on this computer (path and version), or unavailable (what to install) |
+| `slotfit inspect FILE` | `--project P`, `--quality Q`, `--page N`, `-o DIR` (default `.`): prints the summary and writes `<stem>.report.md` and `<stem>.report.svg` (the viewer's drawing, §9.3) |
+| `slotfit fit FILE` | `--project P`; `--quality precise\|normal\|rough\|hand_drawn`; `--page N` (PDF); `--thickness T` (target of every group); `--group NAME=T` (repeatable, per group); `--design T` (skip detection, one group at T); `--fit press\|snug\|slip\|loose\|<number>` (a number is a custom clearance); `--anchor outside\|inside`; `--process laser\|router\|none`; `--tool D`; `--corners auto\|dogbone\|tbone\|none`; `--allowance U`; `--kerf K`; `--format same\|dxf\|svg`; `--per-part`; `--layers cam\|simple`; `--force`; `-o DIR` (required) |
 | `slotfit new TEMPLATE` | `TEMPLATE` is `finger_box`, `tray`, `egg_crate` or `tab_box`; `--size LxWxH`, `--thickness T`, `--inside` (sizes are inside sizes), `--set key=value` (repeatable, any template field), `--format svg\|dxf`, `-o FILE` (required) |
 | `slotfit coupon` | `--thickness T` (required), `--process`, `--tool`, `--corners`, `--material`, `--format svg\|dxf`, `-o FILE` (required) |
 
 - `FILE` may be any format of §4.1; the suffix (and for `.ai` the content) picks the importer.
-- `--convert-url URL` (or the environment variable `SLOTFIT_CONVERT_URL`, §11.5), accepted by `gui`, `serve`, `formats`,
-  `inspect` and `fit`: converter formats are converted by a converter worker (§4.1.7) instead of programs on this
-  computer.
-- Command-line options override the project file, which overrides defaults.
+- Command-line options override the project file, which overrides defaults. The CLI reads a project file only through
+  `--project`; the GUI opened with a `.slotfit.yaml` reads `source.file` from the same folder.
+- `--format same` writes the input's format when it is DXF or SVG, otherwise DXF; a template's `same` is SVG. `new` and
+  `coupon` take their format from the suffix of `-o` unless `--format` is given.
 - **Exit codes:** 0 success; 1 the result has errors (§7.8) and `--force` was not given — files are still written,
   marked as having errors; 2 bad usage, unreadable input or invalid settings (message names the file and field).
 - **Output names** (`fit`): `<stem>-<target>mm.<ext>` with the first group's target (`%g`), plus
-  `<stem>-<target>mm.report.md`, `<stem>-<target>mm.compare.svg` and `<stem>.slotfit.yaml`. `part-dxf` writes a folder
-  `<stem>-<target>mm/` with `P1.dxf`, `P2.dxf`, …. Existing outputs are overwritten; the input file never is (an output
-  path equal to the input is an error, exit 2).
+  `<stem>-<target>mm.report.md`, `<stem>-<target>mm.compare.svg` and `<stem>.slotfit.yaml`. `--per-part` writes a
+  folder `<stem>-<target>mm/` with `P1.<ext>`, `P2.<ext>`, …. Existing outputs are overwritten; the input file never
+  is (an output path equal to the input is an error, exit 2).
 
 ## 3. Conventions (fixed)
 
@@ -121,7 +120,7 @@ their stock. Not a CAD user. Also a workshop that batch-converts a library of de
   `defusedxml`, `nicegui`. Optional extra `step`: `cadquery-ocp` (the OpenCASCADE kernel, for STEP/IGES). External
   programs, optional and never needed to install or run slotfit: Inkscape ≥ 1.0 (CorelDRAW, WMF/EMF; with Xvfb's
   `xvfb-run` when no display is set), Ghostscript (EPS/PS, old AI) and LibreDWG's `dwg2dxf` (DWG). Only the `convert`
-  module runs them, sandboxed, on this computer or in a separate converter worker (§4.1.7).
+  module runs them, sandboxed, on this computer and never online (§4.1.6).
   Dev: `pytest`, `hypothesis`, `mypy`, `ruff`, `types-PyYAML`; an optional `browser` group with `playwright`. No other
   runtime dependency without a line in `docs/DECISIONS.md`. All are permissively licensed or run as separate programs.
 - Every user setting is a Pydantic model that is both a valid form (scalar fields, nested models, lists of models,
@@ -136,7 +135,8 @@ their stock. Not a CAD user. Also a workshop that batch-converts a library of de
   written with 4 decimals in SVG; DXF uses ezdxf's fixed-metadata option (no timestamps or GUIDs).
 - **Nothing silent.** A repair, a skipped feature, an ambiguity or an out-of-range result is a message with a severity
   and a location the viewer can zoom to. Errors name the file, part and feature.
-- All tolerances live in one settings model (§11.2) with the defaults stated there; no magic numbers in code.
+- Tolerances a user may need to change live in one settings model (§11.2). Every other number in this spec is a
+  named constant in the module that uses it; no unnamed numbers in code.
 
 ## 4. Sources: files and templates
 
@@ -151,15 +151,14 @@ units, pass-through entities, bodies and warnings. Everything after import is th
 | DXF | `.dxf` | native (§4.1.1) | ezdxf |
 | SVG | `.svg`, `.svgz` | native (§4.1.2) | svgelements |
 | PDF, and Illustrator files saved PDF-compatible (the default since CS) | `.pdf`, `.ai` | native: vector paths (§4.1.3) | pdfminer.six |
-| HPGL / PLT (cutter and plotter files) | `.plt`, `.hpgl`, `.hpg` | native (§4.1.4) | — |
-| LightBurn | `.lbrn`, `.lbrn2` | native, XML (§4.1.5) | defusedxml |
-| STEP, IGES — 3D, flat bodies | `.step`, `.stp`, `.iges`, `.igs` | native (§4.1.6) | extra `step` |
-| CorelDRAW, WMF, EMF | `.cdr`, `.wmf`, `.emf` | converter → SVG (§4.1.7) | Inkscape (and Xvfb when there is no display), or a converter worker |
-| EPS, PostScript, old Illustrator (not PDF-based) | `.eps`, `.ps`, `.ai` | converter → PDF, then §4.1.3 | Ghostscript, or a converter worker |
-| DWG | `.dwg` | converter → DXF | `dwg2dxf`, or a converter worker |
+| LightBurn | `.lbrn`, `.lbrn2` | native, XML (§4.1.4) | defusedxml |
+| STEP, IGES — 3D, flat bodies | `.step`, `.stp`, `.iges`, `.igs` | native (§4.1.5) | extra `step` |
+| CorelDRAW, WMF, EMF | `.cdr`, `.wmf`, `.emf` | converter → SVG (§4.1.6) | Inkscape (and Xvfb when there is no display) |
+| EPS, PostScript, old Illustrator (not PDF-based) | `.eps`, `.ps`, `.ai` | converter → PDF, then §4.1.3 | Ghostscript |
+| DWG | `.dwg` | converter → DXF | `dwg2dxf` |
 
 A format whose extra or converter is missing still appears in Open and in `slotfit formats`; choosing it says in one
-line what to install, or that a converter worker can do it (`--convert-url`) — never a crash. Raster images are
+line what to install — never a crash. Raster images are
 refused (§1.2). An `.ai` file starting with `%PDF` is read as PDF, otherwise converted.
 
 **Nothing outside the file.** An importer reads only the bytes it is given, in every mode. It never follows a
@@ -207,17 +206,10 @@ XML-based formats (SVG, LightBurn) are parsed with defusedxml (§4.1.2).
 - Coordinates in points → mm (× 25.4 / 72); PDF's Y is already up.
 - Paths (lines, cubic Béziers flattened by `curve_tolerance` and re-fitted, rectangles, close-path) with a stroke are
   cut geometry; fill-only paths are engrave hints. Layer names come from optional content groups (PDF layers) when the
-  file has them, else from the stroke colour (`#rrggbb`), so colour rules (§4.1.8) work.
+  file has them, else from the stroke colour (`#rrggbb`), so colour rules (§4.1.7) work.
 - Text and images are not imported; the summary counts them ("12 text items not imported"). Clipping paths are ignored.
 
-#### 4.1.4 HPGL / PLT
-
-- Commands `IN`, `SP`, `PU`, `PD`, `PA`, `PR`, `CI`, `AA`, `AR` are read; `LT`, `VS`, `FS` and other settings are
-  ignored; any other command is listed once in a warning.
-- 40 plotter units per mm; absolute mode unless `PR`. `PD` with several points is a polyline; `CI` a full circle;
-  `AA`/`AR` arcs. The pen number is the layer (`PEN1`, `PEN2`, …).
-
-#### 4.1.5 LightBurn
+#### 4.1.4 LightBurn
 
 - The XML is read with defusedxml. Shapes `Rect` (with corner radius), `Ellipse`, `Path` (vertex list with line and
   cubic Bézier primitives) and `Group`, each with its `XForm` matrix applied; units are mm.
@@ -225,7 +217,7 @@ XML-based formats (SVG, LightBurn) are parsed with defusedxml (§4.1.2).
   fill or image mode is an engrave hint; cut and line modes are cut geometry. Text shapes are not imported (counted in
   the summary).
 
-#### 4.1.6 STEP and IGES: flat bodies
+#### 4.1.5 STEP and IGES: flat bodies
 
 *Figure: [step-flatten.svg](img/step-flatten.svg) · explained in [CHOICES.md](CHOICES.md#17-file-formats).*
 
@@ -243,7 +235,7 @@ XML-based formats (SVG, LightBurn) are parsed with defusedxml (§4.1.2).
   - outline = the outer loop of the body's extent (its projection along n);
   - through holes = loops that run through the whole thickness;
   - **pockets** = planar faces between the extreme planes that face the machined face; depth = their distance from
-    it; their loops are pocket contours (depth hint), so they take part in detection like pockets of §4.1.8;
+    it; their loops are pocket contours (depth hint), so they take part in detection like pockets of §4.1.7;
   - pockets that open to the other face are imported with layer kind `pocket_back` and their depth from that face,
     with a warning that they need the part turned over.
 - Edges: lines → lines, circles and circular arcs → arcs, ellipses and B-splines → flattened by `curve_tolerance`
@@ -265,52 +257,42 @@ its calls can hold Python's interpreter lock for seconds. So it is used in one p
   GUI's process, so the page stays responsive. It reports progress per body ("reading STEP: body 3 of 12") and is
   cancelled by ending its process. If OCP crashes, only that process ends, and the crash is reported as an import error
   naming the file.
-- **Cache.** Records are stored under a key made of the SHA-256 of the file's bytes, `curve_tolerance`, and the slotfit
-  and OCP versions. They are kept in the session's memory (the last 8 files) and, locally, on disk through `Files` in
-  the user cache folder (§10; at most 256 MB, least recently used removed first). Re-opening the file, or a batch of
-  `slotfit fit` runs on it, skips the pass. An entry that fails to load is deleted and the pass is run again; that is
-  never an error. Online, the cache belongs to the session and is deleted with it (§10).
-- **What re-runs** (the stage cache of §12.1): changing `import.flat_angle`, `import.flat_distance` or
-  `import.part_spacing` re-runs only the flattening, from the records. Drawing quality, the repair and detection
-  tolerances (including the clustering of step and gap measures and the body-thickness bonus of §5.2) and every
-  adjust, corner and export setting re-run their own stage and the ones after it, never the topology pass. Body
-  thicknesses are read from the records. The topology pass runs again only for another file or another
-  `curve_tolerance`.
+- **Cache.** Records are kept in the session's memory (the last 8 files) under a key made of the SHA-256 of the
+  file's bytes, `curve_tolerance`, and the slotfit and OCP versions, so re-opening the file in the session skips the
+  pass. Nothing is cached on disk; online, the cache is deleted with the session (§10).
+- What re-runs after a change is the stage cache of §12.1: the topology pass runs again only for another file or
+  another `curve_tolerance`.
 
-#### 4.1.7 External converters
+#### 4.1.6 External converters
 
 The converter formats need programs that slotfit does not install, and those programs parse untrusted files in C and
-C++. So they are kept out of the core, out of its process and, online, out of its container:
+C++. So they are kept out of the core and out of its process, and the online app never runs them:
 
 - **One optional module.** Only `slotfit.convert` runs external programs. It registers the converter importers through
   the `slotfit.importers` entry point, like any plugin (§12.3). The core, the native importers and the pipeline import
   nothing from it, and nothing outside it starts a process; a test checks the imports (§13). A standard install has
   none of the programs: every other format works, and the converter formats are listed as unavailable (§4.1). The
-  core's tests and the app's Docker image need none of the programs.
-- **Two backends, one interface:** `convert(data, suffix) -> (bytes, "svg" | "pdf" | "dxf")`. The SVG, PDF or DXF
-  importer then reads the result.
-  - *local* (the default): runs the program on this computer, in the sandbox below;
-  - *worker*: used when `--convert-url` / `SLOTFIT_CONVERT_URL` is set. It posts the bytes to a converter worker
-    (below). `slotfit serve --public` uses only this backend: the public app never starts a converter itself, and
-    without a worker URL the converter formats are unavailable there.
-- **Sandbox** (the local backend, and the same code inside the worker):
+  core's tests and the Docker image need none of the programs. Under `slotfit serve --public` the converter formats
+  are unavailable and no program is ever started.
+- **One interface:** `convert(data, suffix) -> (bytes, "svg" | "pdf" | "dxf")`, run in the process pool (§10); the SVG,
+  PDF or DXF importer then reads the result.
+- **Sandbox:**
   - The input is copied into a new temporary folder, and the program runs there with a fixed argument list and no
     shell, in its own process group.
   - It gets a clean environment: `PATH`, `LC_ALL=C.UTF-8`, `HOME` and `TMPDIR` set to the temporary folder, `DISPLAY`
     only when it is set, and what the OS needs to start a program. Nothing else is passed, so no credentials or proxy
     settings leak, and the user's Inkscape preferences and extensions do not change the result.
   - On POSIX it also gets a CPU-time limit equal to the timeout and a 100 MB file-size limit.
-  - Timeout: `SLOTFIT_CONVERT_TIMEOUT` (default 60 s), or the worker's `--timeout`. A client waits for a worker that
-    long plus 5 s; online, the app waits `--job-timeout` × 3, and the compose file gives the worker that `--timeout`
-    (§10). On a timeout or a cancel, the whole process tree is ended, so `xvfb-run`'s Xvfb does not linger.
+  - Timeout: `SLOTFIT_CONVERT_TIMEOUT` (default 60 s). On a timeout or a cancel, the whole process tree is ended, so
+    `xvfb-run`'s Xvfb does not linger.
   - The folder is deleted afterwards, whatever happened. On failure, the last 4 KB of the program's error output are
     shown.
 - **Programs** are found on `PATH`, or at `SLOTFIT_INKSCAPE`, `SLOTFIT_GHOSTSCRIPT` or `SLOTFIT_DWG2DXF` when set. These
   are host settings (§11.5), never project settings: a project file travels with a design and is offered for applying
   (§9.4), so it must not be able to choose a program to run.
-- **Cache.** Converted files are cached like STEP records (§4.1.6), under a key made of the SHA-256 of the input and
-  the converting program's name and version. The version is asked once per process, or read from the worker's
-  `GET /formats`. Re-opening a CorelDRAW file does not run Inkscape again.
+- **Cache.** Converted files are cached in the session's memory like STEP records (§4.1.5), under a key made of the
+  SHA-256 of the input and the program's name and version (asked once per process). Re-opening a CorelDRAW file, or
+  accepting a unit offer for it, does not run Inkscape again.
 - Inkscape (CorelDRAW, WMF, EMF): `inkscape --export-type=svg --export-plain-svg --export-filename=OUT.svg IN`.
   Inkscape's import needs a display: when `DISPLAY` is not set, the command is run as `xvfb-run -a inkscape …`, and a
   missing `xvfb-run` is reported like a missing program. The converted SVG keeps the source's layer names as groups.
@@ -320,33 +302,18 @@ C++. So they are kept out of the core, out of its process and, online, out of it
 - DWG: `dwg2dxf` from LibreDWG writes a DXF next to the copy; the exact flags are taken from the installed program's
   `--help` and covered by the converter's test.
 
-**The converter worker** (`slotfit convert-worker`) is the local backend behind a small HTTP server from Python's
-standard library. It imports neither NiceGUI nor the geometry core, and it is stateless: each request's folder is
-deleted with its response, and its logs hold no file contents or names.
-
-| Request | Answer |
-|---|---|
-| `POST /convert`; the body is the file; header `X-Slotfit-Suffix: .cdr` | 200 with the converted file and `X-Slotfit-Format: svg \| pdf \| dxf`; 413 too large; 415 a suffix it cannot convert here; 422 the program failed (JSON with its error output); 504 timeout |
-| `GET /formats` | the suffixes it can convert, with program versions (used by `slotfit formats` and Open) |
-| `GET /health` | `ok` |
-
-A request carries only the file and its suffix. Programs, limits and timeouts are the worker's own options, never part
-of a request. At most `--max-jobs` conversions run at once; more wait in a queue. When `SLOTFIT_CONVERT_TOKEN` is set,
-the worker requires it as a bearer token and the client sends it. The worker listens on 127.0.0.1 unless told
-otherwise. In the online deployment it sits on an internal network with no route out and no published port (§10).
-
-#### 4.1.8 For every format
+#### 4.1.7 For every format
 
 **Unit guess.** It runs after detection (§5.2). It is not offered for STEP/IGES, whose units are explicit. An
 interpretation of the file's units is *plausible* when both of these hold:
-- **thickness:** the design thickness `t0` lies within max(0.1 mm, 3 %) of a stock thickness (§11.3). This test is
-  skipped when no thickness was detected;
+- **thickness:** the design thickness `t0` is near a stock thickness (§11.3). This test is skipped when no thickness
+  was detected;
 - **size:** the longest side of the bounding box of all cut geometry lies between `size_min` and `size_max` (§11.2,
   default 5 mm and 3 100 mm, a little more than a 10-foot sheet).
 
-The candidates are the other values of `units` (mm, cm, in, px96, px90, px72), each a scale relative to the unit the
-file was read in. For a file read as mm these are ×10, ×25.4, ×25.4/96, ×25.4/90 and ×25.4/72; for a file that
-declares inches they include ÷25.4.
+The candidates are the other values of `units`: mm, cm, in, px96, px90, px72, worth 1, 10, 25.4, 25.4/96, 25.4/90 and
+25.4/72 mm per unit. A candidate scales the drawing as read by (its value) / (the value of the unit it was read in); a
+file read in any other unit, or through an SVG viewBox, counts as read in mm. `units: auto` is the file's own units.
 - If the file's own interpretation is plausible, nothing is offered.
 - Otherwise, if exactly one candidate is plausible, the summary offers it: "This file is probably in inches: scale
   ×25.4?". Accepting sets `units` and re-imports. The offer is one click, never automatic.
@@ -366,7 +333,7 @@ measured value. The summary names the nearest stock thickness. When two lie with
 (case-insensitive) or a colour (`#rrggbb`, or `aci:N` for DXF colour indices); `as` is `cut | pocket | engrave |
 ignore`. The first matching rule wins; after the user's rules come the defaults: `*ENGRAV*`, `*ETCH*`, `*SCORE*`,
 `*MARK*`, `*TEXT*` → engrave; `DIM*`, `DEFPOINTS`, `*CONSTRUCT*`, `*HIDDEN*` → ignore; stroke `#0000ff` → engrave;
-everything else → cut. Layers that matched no rule are listed once in the summary so the user can reassign them.
+everything else → cut. Layers that fell through to `cut` are listed once in the summary so the user can reassign them.
 Engrave geometry is pass-through: never adjusted, written to the engrave layer.
 
 **Pockets in the input.** A layer whose name contains `POCKET`, `DADO` or `HOUSING` (case-insensitive) is a pocket
@@ -391,13 +358,14 @@ at once (§11.2), so a CAD export, a traced logo and a hand-drawn sketch are all
 |---|---|---|
 | `precise` | clean CAD exports | tight tolerances; nothing moves more than 0.01 mm |
 | `normal` (default) | most downloads | small gaps, double lines and near-square lines fixed |
-| `rough` | traced bitmaps, sloppy exports | wobbly lines straightened, corners squared within 2°, gaps up to 1.5 mm offered |
-| `hand_drawn` | sketches drawn by hand or with a mouse | lines straightened within 0.5 mm, squared within 5°, overshoots and gaps up to 3 mm fixed |
+| `rough` | traced bitmaps, sloppy exports | lines straightened within 0.15 mm, squared within 2°; gaps up to 0.3 mm fixed, up to 1.5 mm offered |
+| `hand_drawn` | sketches drawn by hand or with a mouse | lines straightened within 0.5 mm, squared within 5°; overshoots and gaps up to 1 mm fixed, up to 3 mm offered |
 
-After import with `precise` or `normal`, slotfit measures how *hand-drawn* the drawing looks: the share of line length
-that lies within 5° of its part's dominant directions but not within `angle_snap`, plus the median gap at open ends.
-If that share is above 20 % or the median gap above 0.1 mm, step ① offers "This drawing looks traced or hand-drawn:
-straighten it? (Drawing quality: rough / hand-drawn)" — one click, with the result previewed and the original ghosted.
+After repair with `precise` or `normal`, slotfit measures how *hand-drawn* the drawing looks: the share of line length
+that lies within 5° of its part's dominant directions but not within `angle_snap`, and the median gap at the open ends
+that remain. If that share is above 20 % or the median gap above 0.1 mm, step ① offers "This drawing looks traced or
+hand-drawn: straighten it? (Drawing quality: rough / hand-drawn)" — one click, with the result previewed and the
+original ghosted.
 
 | Step | What it does | Tolerances (§11.2) |
 |---|---|---|
@@ -411,10 +379,10 @@ straighten it? (Drawing quality: rough / hand-drawn)" — one click, with the re
 | `split_shared` | an edge used by two parts (common-line cutting) is split into one copy per part, so every part is its own closed contour; remembered for `merge_shared_lines` on export | — |
 | `orient` | outer contours counter-clockwise, holes clockwise | — |
 
-Before adjustment (§6.8), the two walls of every enabled width feature that are within `parallel_tolerance` of each
-other are made **exactly parallel** (each rotated about its midpoint onto their mean direction), and the walls of
-depth features square to their edge within `angle_snap`, so a re-fitted slot fits along its whole depth; this is
-listed as a repair ("squared 12 slot walls").
+At the start of the apply stage (§12.1), before adjustment, the two walls of every enabled width feature that are
+within `parallel_tolerance` of each other are made **exactly parallel** (each rotated about its midpoint onto their
+mean direction), and the walls of depth features square to their edge within `angle_snap`, so a re-fitted slot fits
+along its whole depth; this is listed as a repair ("squared 12 slot walls").
 
 Chaining uses a spatial index (a grid hash or Shapely's STRtree), not pairwise search: designs of 50 000 segments
 must open, repair and detect within the budget of §12.4.
@@ -448,10 +416,11 @@ summary says "found reliefs for a 6.35 mm cutter on 32 corners", and §7 re-adds
 
 Four built-in generators make a design from a few fields instead of a file. Each is a registered `Template` with a
 Pydantic settings model of **at most six visible fields** (the rest Advanced) and returns a `Drawing` with its
-features and their mates **already known** (`source: template`, confidence 1). Detection is skipped; everything
-after it — fit, anchor, corners, kerf, checks, export — is the same pipeline as for a file. Changing the template
-thickness re-runs the generator, which is exact. Templates draw slots and mortises exactly `t` wide and tabs and fingers exactly `t` deep
-(the design); fit and reliefs are applied by the pipeline like for any file.
+features and their mates **already known** (`source: template`, confidence 1). Detection is skipped; everything after
+it — fit, corners, kerf, checks, export — is the same pipeline as for a file. The template's thickness is its group's
+`design` and `target`, so step ③ shows only the fit; changing the thickness re-runs the generator, which is exact.
+Templates draw slots and mortises exactly `t` wide and tabs and fingers exactly `t` deep (the design); fit and reliefs
+are applied by the pipeline like for any file.
 
 | Template | Visible fields | Advanced |
 |---|---|---|
@@ -479,7 +448,9 @@ Hi + t (open).
 - Each panel is drawn as its full outer rectangle minus **notches** t deep where the mating panel's fingers sit.
 - Every joint edge of outer length E is divided into n segments, n odd and ≥ 3: n = `finger_count`, else the odd
   number nearest to E / fw with fw = `finger_width` or 2.5 t. With `sizes: outside`, segment boundaries are at
-  j · E / n; with `sizes: inside`, at t + j · (E − 2t) / n (so they stay put when t changes in either case).
+  j · E / n from one end; with `sizes: inside`, at a + j · (E − a − b) / n, where a and b are the distances from the
+  edge's ends to the inner faces: t at an end closed by a panel, 0 at an open top, 2t at the foot of a `tab_box` wall.
+  Either way they stay put when t changes.
 - Rank: front/back > left/right > bottom/top. On each joint, the higher-ranked panel keeps the **even** segments
   (0, 2, …, n − 1: both end segments) and is notched on the odd ones; the lower-ranked panel is the complement.
 - A corner square (t × t) is removed from a panel when either of its two edges is notched there. Result: each box
@@ -490,15 +461,15 @@ along L and `rows` along W. `sizes: inside` as for the open box.
 - `columns − 1` dividers run along W (ends at front and back), `rows − 1` along L (ends at left and right). Divider
   height hd = `divider_height`, or H − t computed at the template's thickness (top flush with the walls).
 - Each divider is a strip as long as the inner span, plus a **tab** t deep at each end that passes through a
-  **mortise** in the wall (flush with the wall's outer face). Tab and mortise are hd / 2 long, centred on the
-  divider's height above the bottom's top face.
+  **mortise** in the wall (flush with the wall's outer face). Tab and mortise are hd / 2 long, centred hd / 2 above the
+  bottom's top face.
 - Where dividers cross, cross-lap **slots** t wide: dividers along L are slotted from the top, dividers along W from
   the bottom, each hd / 2 deep.
 - Compartments are equal: inner span S, k compartments, compartment width c = (S − (k − 1) t) / k, divider centre
   lines at `inner_face + j · c + (j − ½) · t` for j = 1 … k − 1. These positions, the divider height and the mortise
   heights shift slightly when t changes, which a re-fit of a file cannot know; the oracle allows for it (§13).
 
-**`egg_crate`** — strips that interlock: `cells_l + 1` strips along L (length L, height H) and `cells_w + 1` strips
+**`egg_crate`** — strips that interlock: `cells_w + 1` strips along L (length L, height H) and `cells_l + 1` strips
 along W (length W, height H). Crossing centre lines along L at `overhang + j · (L − 2 · overhang) / cells_l`,
 j = 0 … cells_l (likewise along W), `overhang` default 10 mm, so every slot is inside its strip and nothing depends on
 t except slot widths. Strips along L are slotted from the top, strips along W from the bottom, each H / 2 deep, t
@@ -511,10 +482,10 @@ bottom. `sizes: inside`: L = Li + 2t, W = Wi + 2t, H = Hi + 2t.
 - The bottom is **raised one thickness**: its lower face at z = t. Its body spans between the walls' inner faces and
   it has **tabs** t deep on all four edges that pass through **mortises** in the walls, flush with the walls' outer
   faces. A mortise's near wall is t from its wall's bottom edge: a position link k = 1.
-- Tabs per edge: `tabs_per_edge`, else max(1, ⌊E / (3 · tw)⌋) for the edge's body length E, with tw = `tab_width` or
-  max(10 mm, 3t). Tabs are placed **symmetrically about the edge's midpoint** at pitch `tab_pitch` (auto = E / tabs,
-  computed from the size at the template's thickness and then fixed), so they do not move when t changes. Mortises
-  sit opposite their tabs.
+- Each tab is tw long, tw = `tab_width` or max(10 mm, 3t). Tabs per edge: `tabs_per_edge`, else max(1, ⌊E / (3 · tw)⌋)
+  for the edge's body length E. Tabs are placed **symmetrically about the edge's midpoint** at pitch `tab_pitch` (auto
+  = E / tabs, computed from the size at the template's thickness and then fixed), so they do not move when t changes.
+  Mortises sit opposite their tabs.
 - Fastening M3/M4: one captive-nut joint per bottom edge, at the edge's midpoint if no tab is there, else in the middle
   of the largest gap between tabs. The T-slot is cut into the bottom's body edge: a slot of the screw's clearance
   width, and a nut cross-cut (across-flats + 0.2 along the edge, nut thickness + 0.2 across it) whose centre is
@@ -526,8 +497,8 @@ bottom. `sizes: inside`: L = Li + 2t, W = Wi + 2t, H = Hi + 2t.
 Two sample files ship with the app (`src/slotfit/samples/`) and are offered on the empty page: `box-3mm.svg` (a
 `finger_box` 160 × 120 × 80, outside, 3 mm, fixed finger count 5, exported as SVG) and `egg-crate-3mm.dxf` (an
 `egg_crate` 240 × 160 × 50, 3 × 2 cells, exported as DXF). Both are deliberately made messy by `tests/make_samples.py`
-(each closed contour split into separate lines, three lines doubled, one 0.03 mm gap, one 0.3 mm gap), which writes
-them and is re-run when templates change. A test holds that they repair and detect cleanly.
+(each closed contour split into separate lines, three lines doubled, gaps of 0.02 and 0.04 mm, all within the
+`normal` join tolerance), which writes them and is re-run when templates change (tests: §13).
 
 ## 5. Detection
 
@@ -559,19 +530,23 @@ which to adjust a feature, so it works on any file, but it uses mates as extra e
    - *Closed rectangles and stadiums*, as holes or pockets: their short side (or the stadium's width) is a gap measure.
    - Short lead-in segments (≤ `lead_in_max`) at a slot mouth and normalised reliefs (§4.4) are skipped when matching,
      so chamfered slot entries still count.
-2. Keep measures in `thickness_range` (default 0.8–30 mm). **Cluster** them: sort the values; start a new cluster
-   wherever the step to the previous value exceeds `cluster_bandwidth`. A cluster's value is its median; it records
-   how many gap and step measures it holds.
+2. Keep measures from `thickness_min` to `thickness_max` (default 0.8–30 mm). **Cluster** them: sort the values; start
+   a new cluster wherever the step to the previous value exceeds `cluster_bandwidth`. A cluster's value is its median;
+   it records how many gap and step measures it holds.
 3. **Fit pairing:** a cluster with only gap measures and a cluster with only step measures whose values differ by at
-   most `fit_pairing` (0 = max(0.3 mm, 2 × `cluster_bandwidth`)) are one cluster: its `design` is the step value and its `design_gap` the gap
-   value. Any other cluster has `design = design_gap =` its value.
-4. **Score:** number of measures × 1.5 if it holds both gap and step measures × 1.1 if `design` is plausible (§4.1.8)
-   × 2 if `design` is within `match_tolerance` of a body thickness (STEP/IGES). Clusters with fewer than
-   `min_cluster_size` (default 3) measures are dropped.
-5. **Groups:** the best cluster becomes the first thickness group; any other cluster whose score is at least
-   `group_score_ratio` (default 0.3) of the best becomes a group too. The remaining clusters are offered in the summary
-   as alternatives ("also 6.0 mm, 4 features — add as a group"). The user can also type the design thickness
-   (`detect.design`, `--design`): then there is exactly one group, `design = design_gap =` that value.
+   most `fit_pairing` (0 = max(0.3 mm, 2 × `cluster_bandwidth`)) are one cluster (closest pairs first): its `design`
+   is the step value and its `design_gap` the gap value. Any other cluster has `design = design_gap =` its value.
+4. **Score:** number of measures × 1.5 if it holds both gap and step measures × 1.1 if `design` is near a stock
+   thickness (§11.3) × 2 if `design` is within `match_tolerance` of a body thickness (STEP/IGES). Clusters with fewer
+   than `min_cluster_size` (default 3) measures are dropped.
+5. **Groups:** the best cluster (on a tie, the smaller value) becomes the first thickness group; any other cluster
+   whose score is at least `group_score_ratio` (default 0.3) of the best becomes a group too. The remaining clusters
+   are offered in the summary as alternatives ("also 6.0 mm, 4 features — add as a group"). The user can also type the
+   design thickness (`detect.design`, `--design`): then there is exactly one group, `design = design_gap =` that
+   value.
+6. **Project groups.** A group in the project file gives its settings to the detected group of the same name; its
+   `design` and `design_gap`, when not 0, replace the detected values. A project group with no detected match is
+   added as a group, so a batch run keeps its groups when detection drifts.
 
 **Built-in fit.** When `design_gap ≠ design`, the summary reports it ("slots are 0.15 mm narrower than the finger
 depth: a press fit for a 0.15 mm kerf"). Width features are matched against `design_gap`, depth features against
@@ -598,7 +573,7 @@ by position links.
 |---|---|---|---|
 | `captive_nut` | a T-shaped cut-out from an edge: a slot whose width matches a screw clearance (±0.3 mm) crossed by a rectangle matching a nut (across-flats and thickness ±0.5 mm), from the hardware table (§11.3) | nut position (§6.7); size on request | hardware table |
 | `finger_edge` | a run of alternating protrusions and notches with depth ≈ t (≥ 2 of each) that reaches both ends of the part's edge (its corners): one feature for the whole edge, not one per finger | depth | step |
-| `slot` | an open notch from an edge with parallel walls ≈ t apart, deeper than wide or ≥ 2t deep (egg-crate, cross-lap, edge slot); square, chamfered or round bottom | width | gap |
+| `slot` | an open notch from an edge with parallel walls ≈ t apart, deeper than wide (egg-crate, cross-lap, edge slot); square, chamfered or round bottom | width | gap |
 | `tab` | one or more protrusions with depth ≈ t standing on an edge line that continues beyond them at both ends (shoulders), meant for mortises; one feature per edge | depth | step |
 | `notch` | a single rectangular notch of depth ≈ t whose width is not t (a corner rebate, a half-lap step) | depth | step |
 | `mortise` | a closed rectangular or stadium through-hole whose short side ≈ t | width (short side), position | gap |
@@ -623,10 +598,11 @@ captive-nut joint 1.5 t or t/2 from its part's edge. A mortise as wide as the sh
 narrower than t.
 
 - For every mortise, housing, slot, captive nut and round hole, measure the distance from its centre line, near wall
-  and far wall to each parallel outer edge of its part within `position_search` (3 × the group's `design`).
+  and far wall to each parallel outer edge of its part within 3 × the group's `design` (a round hole tries each group
+  in order; the first with a link wins).
 - A distance ≈ k × design with k in {0.5, 1, 1.5, 2} (within `match_tolerance`) is a **position link**
-  `(edge, reference: centre | near | far, k)`. Of several matches: the nearest edge, then the smallest k; on a tie a
-  centre match for k = 0.5 and 1.5, a wall match for k = 1 and 2.
+  `(edge, reference: centre | near | far, k)`. Of several matches: the nearest edge (equal distance: the first in
+  contour order), then the smallest k; on a tie a centre match for k = 0.5 and 1.5, a wall match for k = 1 and 2.
 - Two links are **consistent** when they place the same sheet: a near-wall link at k, a centre link at k + ½ and a
   far-wall link at k + 1 to the same edge, or to parallel edges, at equal distance (a wall mortise one thickness in and
   the screw hole 1.5 t in describe one bottom sheet). Link confidence: 0.4 alone; 0.8 when at least two features or
@@ -673,7 +649,8 @@ Feature
 - **Keys:** the first 8 hex characters of SHA-1 over `kind|W×H|` + the feature's segment end points relative to the
   part's bounding-box lower-left corner, rounded to 0.01 mm and sorted, where W × H is the part's bounding-box size
   rounded to 0.1 mm. An **edge key** is the same with kind `edge` and one segment; a **corner key** uses kind `corner`
-  and the vertex. Keys survive re-opening the same file and moving the part.
+  and the vertex. Keys survive re-opening the same file and moving the part. Identical parts share keys, so an override
+  applies to every copy.
 
 ### 5.7 Confidence and mates
 
@@ -681,20 +658,21 @@ Feature
 `0.5 + 0.3 × (1 − |measure − design| / match_tolerance)` (design or design_gap per §5.2)
 `+ 0.15` walls parallel and square to the edge within 0.1° · `+ 0.10` a slot open on the outer contour or a finger
 edge with a regular pitch (±0.05 mm) · `+ 0.05` an existing relief at its corners · `+ 0.10` a shared position link ·
-`+ 0.20` a mate found · `− 0.30` a wall shorter than design / 2 · `− 0.20` a slot or mortise in a part whose bounding
-box is smaller than 3 × design in either direction (decorative cut-outs).
-So a square feature within tolerance starts at ≥ 0.65 (enabled) and a decorative or stubby one below 0.5 (off).
+`+ 0.20` a mate found; then × 0.4 when a wall is shorter than design / 2, or a slot or mortise lies in a part whose
+bounding box is smaller than 3 × design in either direction (decorative cut-outs).
+So a square feature within tolerance starts at ≥ 0.65 (enabled) and a decorative or stubby one at ≤ 0.4 (off).
 Template and manual features have confidence 1. Tests check which features are enabled, not exact scores.
 
-**Mates** are recorded only when the match is **unambiguous** (exactly one candidate), between features of the same
-group on different parts:
+**Mates** are recorded only when the match is **unambiguous** (each of the two has exactly one candidate, the other),
+between features of the same group on different parts:
 - two `slot`s with equal widths (±0.05 mm) whose depths add up to the height of the other part measured along the
   slot axis (±0.5 mm): a cross-lap;
 - a `tab` and a `mortise` or `housing` whose tab width equals the mortise length (±0.2 mm): for parts with several
   tabs, the tab pattern (count and spacing ±0.2 mm) must match a row of mortises, and the tab edge is linked to each
   mortise of the row;
-- two `finger_edge`s of equal length (±0.2 mm) whose finger boundaries coincide and whose patterns are inverse;
-- a `captive_nut` and a round hole of the same screw size on another part, when the counts per part pair match.
+- two `finger_edge`s of equal length (±0.2 mm) whose finger boundaries coincide and whose patterns are inverse.
+
+A captive nut is mated to its screw hole only by a template or by hand (§5.5).
 
 Mates are stored as links in both directions, and a feature can have several. Hovering a feature highlights its
 mates; §6.6 shortens a mate's tab; §6.8 adjusts linked features together as a joint; §7.5 checks a mate's shoulder. A
@@ -748,8 +726,8 @@ New depth `d = target + depth_offset`. The change `Δd = d − measured` moves o
 Both sides of a joint follow the same rule, so a finger edge and its mating edge stay complementary.
 
 When a file has finger edges and `anchor_asked` is false, the summary asks once, with one click: **Keep outer size**
-(default) or **Keep inner size**. The answer sets `depth_anchor` and `anchor_asked` for the group and is saved with the
-project. The CLI never asks; it uses the setting.
+(default) or **Keep inner size**. The answer sets `depth_anchor` and `anchor_asked` for every group and is saved with
+the project. The CLI never asks; it uses the setting.
 
 ### 6.4 Position links
 
@@ -760,11 +738,10 @@ A linked feature keeps its link at the new thickness: its reference line (centre
 
 - With `keep_outside`, outer edges stay: a mortise one thickness in (near-wall link, k = 1) moves inward by Δ and
   grows by Δ, so the wall still stands one (new) thickness in.
-- With `keep_inside`, the inside stays: the far face of the sheet the link stands for — the far wall for a wall link,
-  the centre + target / 2 for a centre link — stays where it is, and the linked edge moves outward until the link
-  holds again (by 2Δ for the mortise one thickness in; by 2Δ for a hole 1.5 t in; by Δ for a hole t/2 in). That is an
-  ordinary edge move (§6.8); if the same edge also carries a finger edge or another link, all must ask for the same
-  move, else it is a conflict.
+- With `keep_inside`, the inside stays: the face of the linked sheet farther from the edge stays where it is, and the
+  edge moves outward by m × Δ, with m = k + 1 for a near-wall link, k + ½ for a centre link and k for a far-wall link
+  (2Δ for the mortise one thickness in or a hole 1.5 t in; Δ for a hole t/2 in). That is an ordinary edge move (§6.8);
+  if the same edge also carries a finger edge or another link, all must ask for the same move, else it is a conflict.
 - Width changes of a linked feature grow around its reference line (centre link: both walls; near-wall link: the far
   wall moves; far-wall link: the near wall moves).
 - Round holes keep their diameter; only their centre moves.
@@ -794,15 +771,14 @@ A downloaded laser design is all through-cuts. On a router a joint can instead b
 pocket, part B's tab stops in it, and nothing shows on A's other face.
 
 - On a selected `mortise` (or `slot`, which becomes a stopped housing open at the edge), the override form offers
-  **Blind** with `depth` [mm] (0 = default: half of A's own sheet thickness, §5.2; at most A's thickness − 1.5 mm).
+  **Blind** with `depth` [mm] (0 = half the target of A's own sheet, §5.2; more than that target − 1.5 mm is an error).
   Blind is offered only with `process: router`; the default stays through.
 - The feature becomes a `housing`: a pocket of that depth on the depth layer (§8.1). Its corners get the hidden relief
   of §7.5.
 - If the feature has a mate (§5.7), the mate's tab depth becomes `depth − machine.bottom_clearance` (default 0.2 mm, so
   the shoulder seats before the tab bottoms out), moving its outer line. Without a mate, the report says "shorten the
   tab that enters P2.mortise.1 to 5.8 mm" and the check warns until the user links the mate (§5.5).
-- Housings that are pockets in the input keep their depth unless `features[].depth_rule: fraction` is set, which keeps
-  depth / own sheet thickness constant.
+- Housings that are pockets in the input keep their depth.
 
 ### 6.7 Captive nuts
 
@@ -834,9 +810,9 @@ along that segment's normal (position links, blind tabs and captive nuts too). R
    segments.
 3. Moves rigid members (round slot bottoms, stadium ends, lead-ins) with the line that owns them; round ends are
    rebuilt with radius w / 2.
-4. Fails cleanly when two neighbouring moved lines are parallel (no intersection) or a connector would flip direction
-   (a wall shorter than the move): the feature becomes `not_adjustable`, the original geometry is kept, and the problem
-   names the feature.
+4. Fails cleanly when two neighbouring moved lines are parallel (no intersection) or any segment would flip direction
+   or become shorter than `min_segment` (a wall or web shorter than the move): the feature becomes `not_adjustable`,
+   the original geometry is kept, and the problem names the feature.
 
 Untouched segments stay exactly as drawn and arcs stay arcs.
 
@@ -928,33 +904,33 @@ piece wherever the joint allows:
   (§5.7) the check verifies it (warning if not); without one the report says "hidden if the entering part's shoulder
   covers 1.9 mm beyond each end".
 - `corners: dogbone` or `tbone` uses that style everywhere (a `tbone` cuts into the wall `auto` would choose; where
-  `auto` would choose a dogbone, the longer wall is cut); a feature can override `corners`.
+  `auto` would choose a dogbone, the longer wall is cut, on equal lengths the one after the corner in contour order);
+  a feature can override `corners`.
 
 ### 7.6 Kerf compensation
 
-`kerf` [mm] (default 0; laser users who do not compensate in the laser software set it, e.g. 0.15): outer contours
-grow by kerf / 2, holes and pockets shrink by kerf / 2. Done last, on each whole contour, by offsetting each line and
-arc (an offset arc is an arc) and intersecting neighbours, falling back to a Shapely mitre buffer with `refit_arcs`
-when a contour self-intersects after offsetting. Off by default for routers: router CAM offsets the tool itself.
+`kerf` [mm] (default 0; used only with `process: laser`, by users whose laser software does not compensate, e.g.
+0.15): outer contours grow by kerf / 2, holes and pockets shrink by kerf / 2. Done last, on each whole contour, by
+offsetting each line and arc (an offset arc is an arc) and intersecting neighbours, falling back to a Shapely mitre
+buffer with `refit_arcs` when a contour self-intersects after offsetting. Router CAM offsets the tool itself.
 
-Kerf compensation has to stay within the budget of §12.4 at 50 000 segments, so it is partitioned in space:
-
-- **By part and by contour.** Kerf is the last step of each part's chunk (§12.4). A contour's offset never reads
-  another contour, so a part whose input did not change is not offset again.
-- **Self-intersection through a spatial index.** Whether an offset contour self-intersects is decided with a spatial
-  index over its offset segments: a grid hash with about one segment per cell, or Shapely's STRtree. Only segments
-  whose boxes overlap and that are not neighbours are tested, so the test costs about n log n for n segments, not n².
-  The Shapely fallback (n log n) runs only on contours that fail the test, one contour at a time.
+Kerf is the last step of each part's chunk (§12.4) and never reads another contour. Whether an offset contour
+self-intersects is decided with a spatial index over its offset segments (non-neighbours whose boxes overlap are
+tested); the Shapely fallback runs only on contours that fail, one at a time.
 
 ### 7.7 Test coupon and the built-in font
 
 `slotfit coupon` (and a button in the GUI) writes a test set for the chosen thickness t, process, tool, corners and
 material, parts laid out in a row 5 mm apart:
-- a **comb**: a strip 40 mm high with 11 slots from the edge, 15 mm deep, widths t − 0.10 … t + 0.40 in 0.05 steps,
-  pitch max(12 mm, 3t), each labelled below with its clearance (`-0.10` … `+0.40`), 3 mm high on the engrave layer;
+- a **comb**: a strip 40 mm high and 12 pitches long with 11 slots from the edge, 15 mm deep, widths t − 0.10 …
+  t + 0.40 in 0.05 steps, pitch max(12 mm, 3t), the first slot centred one pitch from the end, each labelled below with
+  its clearance (`-0.10` … `+0.40`), 3 mm high on the engrave layer;
 - a **test strip** 20 × 80 mm to push into the slots and mortises;
-- router only: a strip with five mortises t + 0.10 wide and 20 mm long, with `corner_allowance` 0, 0.1, 0.2, 0.3,
-  0.4 (labelled), and one blind housing t + 0.10 × 20 mm, t / 2 deep, with hidden reliefs.
+- router only: a strip 40 mm high with five mortises t + 0.10 wide and 20 mm long, 30 mm apart, with
+  `corner_allowance` 0, 0.1, 0.2, 0.3, 0.4 (labelled), and one blind housing t + 0.10 × 20 mm, t / 2 deep, with hidden
+  reliefs.
+
+Widths are exact (no fit clearance); reliefs and kerf are applied as for any design.
 
 Labels use a **built-in single-stroke font** (`font` module): A–Z, 0–9 and `+ - . = / _ :`, drawn as lines on the
 engrave layer, cap height as requested. Unsupported characters are left as gaps.
@@ -966,17 +942,18 @@ code 1), **W** = warning.
 
 - E: a contour is invalid or open after adjustment; a conflict or a regeneration failure (§6.8), with every feature
   of its joint that was rolled back with it;
-- E: two features of a part overlap; W: they come closer than `min_web` (default max(1.5 mm, 0.5 × target));
-- W: a feature closer to the outer edge than `min_web` (linked features at k = 0.5 exempt);
-- W: parts that did not overlap on input now overlap (they grew); the report suggests `one_file_per_part`;
+- E: two features of a part overlap; W: they come closer than `min_web` (§11.2);
+- W: a feature or nut cross-cut closer to the outer edge than `min_web` (linked features at k = 0.5 exempt);
+- W: parts that did not overlap on input now overlap (they grew); the report suggests `--per-part`;
 - router — E: a slot, mortise or housing narrower than `tool_diameter + 0.1`; E: a captive-nut cross-cut narrower than
   the tool; W: a relief that does not fit (fell back to a dogbone, or no room); W: an enabled feature corner without
   relief ("this corner will be round: r = 3 mm");
-- blind housings — E: depth not below the own sheet thickness minus 1.5 mm; W: the mate's tab not shortened (no mate);
+- blind housings — E: depth more than the own sheet's target − 1.5 mm; W: the mate's tab not shortened (no mate);
   W: hidden reliefs not covered by the mate's shoulder;
-- captive nuts — E: the cross-cut leaves the part; W: it comes closer than `min_web` to the edge;
+- captive nuts — E: the cross-cut leaves the part;
 - W: every feature skipped (`ambiguous`, `not_adjustable`, disabled), with the mates left out with it (§6.8); W: a
-  failed or skipped feature without a mate (its partner may have been adjusted); W: every position link left off;
+  failed or skipped feature without a mate (its partner may have been adjusted); W: the position links that are off,
+  listed;
 - E: the result does not have the same number of parts, holes, pockets and loose chains as the input.
 
 Checks that compare features or parts with each other (overlaps, `min_web`, parts that now overlap) query a spatial
@@ -994,8 +971,8 @@ exits 1 unless `--force` is given.
   4 (mm).
 - **SVG** in mm (`width="…mm"`, `height="…mm"`, viewBox in mm), Y flipped back to SVG's down, stroke width 0.1 mm, no
   fill, arcs as SVG arcs, 4 decimals.
-- **Layer naming is a template**, `export.layers`, with tokens `{kind}` (`cut`, `cut_inner`, `pocket`, `pocket_back`,
-  `engrave`, `loose`), `{depth}` (`%g`, e.g. `6` or `6.5`), `{part}`. Presets:
+- **Layer names come from templates**, one per kind (`export.layers`), with tokens `{depth}` (`%g`, e.g. `6` or `6.5`)
+  and `{part}`. Presets:
 
   | Preset | outline | inner cut-outs | pockets | back pockets | engraving | loose |
   |---|---|---|---|---|---|---|
@@ -1007,10 +984,10 @@ exits 1 unless `--force` is given.
   colour per layer**: cut and outline `#ff0000`, inner cut-outs `#ff0000`, engrave `#0000ff`, loose `#ff00ff`, pocket
   depths in order of depth from `#00a000`, `#00a0a0`, `#a0a000`, `#a000a0`, `#606060` (then repeating), back pockets
   `#ff8000`, listed in the report ("#00a000 = pocket 6 mm"). DXF layers get the matching true colour.
-- Pass-through entities on their original layers (SVG: kept in a group named after their source layer).
+- Engrave geometry on the engrave layer; other pass-through entities on their original layers (SVG: a group named
+  after the source layer).
 - Parts keep the positions they had in the input. `merge_shared_lines: true` merges edges that were shared on input
   and are still identical after adjustment back into one (common-line cutting).
-- `one_file_per_part`: one file per part, as for `part-dxf` but in the chosen format.
 
 ### 8.2 Alongside
 - `report.md`: input, units and scale, repairs, thickness groups, settings, every feature with its before/after size
@@ -1021,8 +998,8 @@ exits 1 unless `--force` is given.
 
 ### 8.3 Per-part files for CAM
 
-`--format part-dxf` writes each part as its own DXF on the `cam` preset, moved so its bounding box starts at (0, 0),
-for CAM and nesting software that takes one part per file. An exporter plugin like any other (§12.3).
+`export.one_file_per_part` (`--per-part`) writes each part as its own file in the chosen format, moved so its bounding
+box starts at (0, 0), for CAM and nesting software that takes one part per file.
 
 ## 9. GUI
 
@@ -1040,9 +1017,9 @@ NiceGUI.
 One page: a top bar (file name, Open, New from template, Save project, Coupon, Export), and three areas:
 
 - **Left: four numbered steps**, top to bottom: ① File (parts, units, repairs, consent offers, **Drawing quality**,
-  the page picker for multi-page PDFs, bodies skipped from STEP), ② Design thickness
-  (estimate, alternatives, add group), ③ Your sheet (target, fit, keep outer/inner size; one row per group), ④ Machine
-  (process, tool, corners, allowance with the visible gap, ▸ Advanced). Steps ③ and ④ are all most files need. With a
+  the page picker for multi-page PDFs, bodies skipped from STEP), ② Design thickness (estimate, alternatives, add
+  group), ③ Your sheet (target, fit, keep outer/inner size; one row per group), ④ Machine (process, tool, corners,
+  allowance with the visible gap, kerf for lasers, ▸ Advanced). Steps ③ and ④ are all most files need. With a
   template, ① is the template's form and ② disappears.
 - **Centre: the viewer**, always showing the result with highlights; toggles under it: original, features, reliefs,
   problems, dimensions, tag mode, fit view.
@@ -1065,8 +1042,8 @@ loose magenta `#c026d3` with end markers, original ghost light grey dashed.
   depth for routers, position link, screw size and length for captive nuts), and the viewer shows its dimensions
   before and after. "Reset to group" clears the overrides. Selecting a part shows its sheet (§5.2).
 - **Tag mode** (✎ or `T`, §5.5): click two edges to tag a feature, click a corner to mark it; Esc leaves the mode.
-- **Original** toggle: the input as a grey ghost under the result; Space flips between input and result.
-- Keys: `F` fits the view, `Esc` clears the selection, `↑/↓` walks the feature list, `T` tag mode, Space before/after.
+- **Original** toggle: the input as a grey ghost under the result. Keys: Space flips input and result, `F` fits the
+  view, `Esc` clears the selection, `↑/↓` walks the feature list.
 
 ### 9.4 Behaviour
 
@@ -1076,7 +1053,7 @@ loose magenta `#c026d3` with end markers, original ghost light grey dashed.
   repair and detection re-run only when their own settings change (§12.1). A spinner on the viewer, never a frozen
   page; background errors are shown, never swallowed.
 - Reading a STEP/IGES file or converting a file shows its progress and a Cancel button. The work runs in the process
-  pool or the converter worker, never in the page's process (§4.1.6, §4.1.7).
+  pool, never in the page's process (§4.1.5, §4.1.6).
 - Offers that need consent (unit scale, closing larger gaps, straightening a hand-drawn drawing, a pocket depth to
   type, keep outer/inner size) appear as one-click notices at the top of step ①.
 - Open accepts every format of §4.1; one that needs a missing program or extra says what to install.
@@ -1098,74 +1075,45 @@ slotfit is local first, built to online rules from the start, so a public instan
 | State | per browser tab | per browser tab; nothing global, nothing shared between visitors |
 | Kept | while the tab is open | uploads and results deleted when the tab closes or after `--session-ttl` (1 h) |
 | Limits | none | `--max-upload` 10 MB, 100 000 segments, `--job-timeout` 10 s per step, `--max-jobs` 4 per instance (more wait in a queue with a notice) |
-| Preferences | the browser's own `localStorage` (last process, tool, material, allowance), never server-side storage | the same, so any instance can serve any visitor |
-| Converter formats | programs on this computer, sandboxed; or a converter worker (`--convert-url`) | only through the converter worker; the app never starts a program |
-| Cache (STEP records, conversions) | session memory, and on disk in the user cache folder | the session's memory, deleted with it |
+| Preferences | the browser's own `localStorage` (last process, tool, material, allowance), never server-side storage | the same |
+| Converter formats | programs on this computer, sandboxed | unavailable; the app never starts a program |
+| Cache (STEP records, conversions) | the session's memory | the session's memory, deleted with it |
 
 - All file access goes through one `Files` interface with a local and a session implementation; the core never
-  touches the filesystem (it takes and returns bytes and models). `Files` also holds the cache of §4.1.6 and §4.1.7.
-  Locally, that cache lives in the user cache folder: `$XDG_CACHE_HOME/slotfit` (default `~/.cache/slotfit`) on Linux,
-  `~/Library/Caches/slotfit` on macOS and `%LOCALAPPDATA%\slotfit\Cache` on Windows. Online, it lives in the session's
-  memory.
-- Heavy work runs in a process pool with the time limit and is cancellable; a new edit cancels the stale run. The STEP
-  topology pass and the converter backends run only there, never in the GUI's process.
+  touches the filesystem (it takes and returns bytes and models).
+- The STEP topology pass and the converters run only in a process pool (a pool of one for the CLI),
+  never in the GUI's process. The other stages run off the page's event loop, in a thread or a per-session process
+  (the builder's choice, logged in DECISIONS.md, keeping the caches of §12.1 and §12.4 usable). A new edit cancels the
+  stale run at the next stage or chunk boundary; online, a stage that exceeds `--job-timeout` is stopped there and
+  reported.
 - Online: a short privacy note on the page (files are processed in memory, deleted with the session, never logged);
   logs hold no file contents or names. A `/health` endpoint returns `ok`.
-- Uploads go through the same importers as local files. Their safety rules (nothing outside the file, cleaned SVG,
-  size limits; §4.1, §4.1.2) hold locally and online alike.
-- Two Docker images ship with v1, so the public app stays small and the programs that parse untrusted files run
-  apart from it:
-  - `Dockerfile`, the app: python:3.14-slim, uv, the `step` extra, plus the shared libraries its wheel loads (the build
-    imports OCP to check them). It has no Inkscape, Xvfb or Ghostscript. It runs `slotfit serve --public`.
-  - `Dockerfile.convert`, the converter worker: python:3.14-slim, uv, slotfit without extras, and Inkscape, Xvfb, xauth
-    and Ghostscript from the distribution. LibreDWG's `dwg2dxf` is included if the distribution has it; otherwise DWG
-    is listed as unavailable. It runs as a non-root user with `slotfit convert-worker --host 0.0.0.0`.
-  - `compose.yaml` runs both. The app publishes its port and starts with `--convert-url http://convert:8081`. The worker
-    has no published port and sits on an internal network with no route out. It has a read-only root filesystem with
-    a temporary `/tmp`, all capabilities dropped, `no-new-privileges`, a 1 GB memory limit, and a `--timeout` equal to
-    the app's `--job-timeout` × 3.
-  - The app also runs without the worker; then the converter formats are listed as unavailable.
-- **Several app instances.** A tab's state lives in the process that served its page, and NiceGUI talks to the tab
-  over a websocket. Every request of a tab (the page, the websocket and its uploads) must therefore reach the same
-  instance: sticky sessions. That is the price of one simple process per tab. Two ready presets in `deploy/` pay it,
-  and the README's deployment section explains both:
-  - `deploy/compose.traefik.yaml` (recommended) is an override for `compose.yaml`. It adds a Traefik service (pinned
-    version) in front of the app. Stickiness is by cookie (`slotfit_lb`, HttpOnly, Secure, SameSite=Lax); Traefik
-    passes websocket upgrades by default. HTTPS comes from an ACME resolver (`SLOTFIT_DOMAIN`, `SLOTFIT_ACME_EMAIL`),
-    HTTP is redirected to HTTPS, and the app no longer publishes its own port. Run it with
-    `docker compose -f compose.yaml -f deploy/compose.traefik.yaml up --scale app=3`.
-  - `deploy/nginx.conf`, with `deploy/compose.nginx.yaml` that runs it, is for sites that already use nginx:
-    - an upstream with `ip_hash` (open-source nginx has no sticky cookie);
-    - `proxy_http_version 1.1`, with the `Upgrade` and `Connection` headers set from a `map`;
-    - the `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` headers;
-    - `client_max_body_size` above `--max-upload`, and read timeouts longer than the websocket ping interval;
-    - TLS with certificate paths to fill in.
-    Its limit is stated in the file's comments and in the README: a visitor whose IP address changes mid-session (a
-    phone moving between networks) lands on another instance and loses the session.
-  - Instances are disposable. A tab whose instance stops, or that lands on another instance, shows "This session has
-    ended — reload to start again"; nothing was stored. Converter workers are stateless and scale freely behind
-    their compose service name.
+- One Docker image ships with v1: `Dockerfile`, python:3.14-slim, uv, the `step` extra, plus the shared libraries its
+  wheel loads (the build imports OCP to check them); no Inkscape, Xvfb or Ghostscript. It runs `slotfit serve
+  --public` as a non-root user.
+- v1 runs one instance. A tab's state lives in the process that served its page, over a websocket, so several
+  instances would need a proxy with sticky sessions; the README's deployment section says so in one paragraph. A tab
+  whose instance restarts shows "This session has ended — reload to start again"; nothing was stored.
 
 ## 11. Configuration
 
 ### 11.1 Project file
 
 One YAML file per design, `<stem>.slotfit.yaml`: the GUI's Save project and the CLI's `--project`. Only values that
-differ from the defaults are written (with the format key always first). The first key, `slotfit: 1`, names the format
-and version; a file without it, or with another value, is refused (exit 2) rather than read as defaults. Short forms are
+differ from the defaults are written, after the first key, `slotfit: 1`, which names the format and version; a file
+without it, or with another value, is refused (exit 2) rather than read as defaults. Short forms are
 accepted and written: `size: 200x150x100`, `fit: 0.12` (= custom with that clearance).
 
 ```yaml
 slotfit: 1
 source: {file: box-3mm.svg, sha256: 9f2c…}       # or: {template: finger_box}
-units: auto
 layers:
   - {match: "ENGRAVE*", as: engrave}
   - {match: "#00ff00", as: pocket, depth: 6}
 repair: {close_offered_gaps: true}
 groups:
-  - {name: 3 mm sheet, design: 3.0, design_gap: 3.0, target: 4.0, fit: snug, depth_anchor: keep_outside, anchor_asked: true}
-machine: {process: router, tool_diameter: 6.0, corners: auto, corner_allowance: 0.2}
+  - {name: 3 mm sheet, design: 3.0, design_gap: 3.0, target: 4.0, anchor_asked: true}
+machine: {process: router, corners: auto, corner_allowance: 0.2}
 features:
   - {key: 5b1e0c7a, enabled: false}              # a decorative cut-out that looked like a slot
   - {key: 77a0d2f1, blind: true, depth: 9}
@@ -1183,15 +1131,13 @@ If `source.sha256` does not match the opened file, a warning says so and overrid
 ### 11.2 Tolerances (`tolerances`)
 
 `quality` (one field in step ①) picks a column; any single tolerance can still be set (Advanced, `0` = from
-`quality`).
+`quality`; a hand-set `match_tolerance` is in mm).
 
 | Name | precise | normal (default) | rough | hand_drawn | Meaning |
 |---|---|---|---|---|---|
-| `min_segment` | 0.001 | 0.001 | 0.001 | 0.001 | shorter segments are dropped [mm] |
 | `dedupe_distance` | 0.005 | 0.01 | 0.1 | 0.3 | overlapping segments this close are one [mm] |
 | `straighten_tolerance` | 0.005 | 0.01 | 0.15 | 0.5 | a run of segments this close to a line becomes the line [mm] |
 | `arc_fit_tolerance` | 0.005 | 0.01 | 0.1 | 0.3 | a run this close to a circle becomes an arc [mm] |
-| `curve_tolerance` | 0.01 | 0.01 | 0.01 | 0.01 | splines and Béziers flattened this closely [mm] |
 | `angle_snap` | 0.05 | 0.1 | 2 | 5 | lines this close to the dominant directions are made exact [°] |
 | `parallel_tolerance` | 0.2 | 0.5 | 3 | 6 | walls this close count as parallel (and are made parallel, §4.2) [°] |
 | `join_tolerance` | 0.01 | 0.05 | 0.3 | 1.0 | ends joined automatically [mm] |
@@ -1199,15 +1145,17 @@ If `source.sha256` does not match the opened file, a warning says so and overrid
 | `cluster_bandwidth` | 0.05 | 0.1 | 0.25 | 0.5 | thickness clustering (§5.2) [mm] |
 | `match_tolerance` | max(0.1, 3 %) | max(0.15, 5 %) | max(0.3, 10 %) | max(0.5, 15 %) | a measure belongs to a group [mm, % of design] |
 
-Not part of the presets: `thickness_min` 0.8 and `thickness_max` 30 [mm] (plausible sheet thicknesses),
-`size_min` 5 and `size_max` 3 100 [mm] (plausible longest side of a whole design, for the unit guess, §4.1.8),
-`min_confidence` 0.5 (below this a feature or link starts off), `lead_in_max` 1.5 [mm] (longest slot lead-in skipped
-by matching).
+Not part of the presets: `min_segment` 0.001 [mm] (shorter segments are dropped), `curve_tolerance` 0.01 [mm] (splines
+and Béziers are flattened this closely), `thickness_min` 0.8 and `thickness_max` 30 [mm] (plausible sheet
+thicknesses), `size_min` 5 and `size_max` 3 100 [mm] (plausible longest side of a whole design, for the unit guess,
+§4.1.7), `min_confidence` 0.5 (below this a feature or link starts off), `lead_in_max` 1.5 [mm] (longest slot lead-in
+skipped by matching), `min_web` 0 [mm] (0 = max(1.5 mm, 0.5 × target); the thinnest web the checks accept, §7.8).
 
 ### 11.3 Stock thicknesses and hardware
 
 - `stock` (editable list): 1.5, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 19, 22, 25 mm and 1.5875, 3.175, 4.7625,
-  6.35, 9.525, 12.7, 15.875, 19.05 mm (1/16″ … 3/4″). Used only for the score bonus and the unit guess.
+  6.35, 9.525, 12.7, 15.875, 19.05 mm (1/16″ … 3/4″). A value is **near** a stock thickness when within
+  max(0.1 mm, 3 %) of it. Used only for the score bonus (§5.2), the unit guess and the summary (§4.1.7).
 - `hardware` (editable list, marked "verify for your hardware"), ISO 273 medium clearance holes and ISO 4032 nuts:
 
   | size | clearance | nut across flats | nut thickness |
@@ -1237,9 +1185,9 @@ units: auto            # auto | mm | cm | in | px96 | px90 | px72 | scale
 scale: 1.0             # used when units: scale
 import: {page: 1, part_spacing: 5.0, flat_angle: 0.5, flat_distance: 0.01}   # converter programs: §11.5
 layers: []             # LayerRule {match: "", as: cut, depth: 0.0}
-repair: {drop_degenerate: true, dedupe: true, merge_collinear: true, snap_angles: true, refit_arcs: true,
-         join: true, split_shared: true, orient: true, close_offered_gaps: false, keep_existing_reliefs: false}
-tolerances: {quality: normal, …}   # §11.2; every other field 0 = from quality
+repair: {drop_degenerate: true, dedupe: true, straighten: true, refit_arcs: true, merge_collinear: true,
+         snap_angles: true, join: true, split_shared: true, orient: true, close_offered_gaps: false, keep_existing_reliefs: false}
+tolerances: {quality: normal, …}   # §11.2; a preset field at 0 = from quality
 detect: {design: 0.0, min_cluster_size: 3, fit_pairing: 0.0, group_score_ratio: 0.3}   # design 0 = detect; fit_pairing 0 = auto
 groups: []             # filled by detection; Group fields in §6.1 (target 0 = design)
 parts: []              # PartSheet {part: "P1", sheet: ""}  ("" = the first group)
@@ -1254,15 +1202,15 @@ export: {format: same, layers: default, merge_shared_lines: false, one_file_per_
          report: true, compare: true, project: true,
          custom: {outline: "OUTLINE", cut_inner: "CUT_IN", pocket: "POCKET_Z{depth}", pocket_back: "BACK_POCKET_Z{depth}",
                   engrave: "ENGRAVE", loose: "LOOSE"}}
-          # format: same | dxf | svg | part-dxf; layers: default (= by process) | cam | simple | custom
+          # format: same | dxf | svg; layers: default (= by process) | cam | simple | custom
 stock: [ … ]           # §11.3
 hardware: [ … ]        # Screw {size: M3, clearance: 3.4, nut_af: 5.5, nut_t: 2.4}
 ```
 
 `FeatureOverride {key: "", enabled: true, width_anchor: group, depth_anchor: group, own_clearance: false,
-clearance: 0.0, corners: group, blind: false, depth: 0.0, depth_rule: fixed, position: {mode: auto, edge: 0,
+clearance: 0.0, corners: group, blind: false, depth: 0.0, position: {mode: auto, edge: 0,
 reference: centre, k: 1.0}, screw: auto, screw_length: 0.0, keep: screw_length, mate: auto}` — `group` / `auto` /
-`0` mean "follow the group or detection"; `position.mode`: auto | off | manual; `depth_rule`: fixed | fraction;
+`0` mean "follow the group or detection"; `position.mode`: auto | off | manual;
 `mate`: auto (as detected) | none (no mate links) | the key of a feature on another part (replaces the detected links
 with a link to that feature; links work both ways, §5.7).
 
@@ -1270,49 +1218,46 @@ with a link to that feature; links work both ways, §5.7).
 
 Some settings belong to the computer or the deployment, not to a design. They form one Pydantic model,
 `HostSettings`, read from environment variables and from the command-line options named below, never from a project
-file. A project file that came with a download therefore cannot choose a program to run or a place to send files.
+file. A project file that came with a download therefore cannot choose a program to run.
 `extra="forbid"` refuses such keys in a project file (exit 2).
 
 | Variable | Option | Default | Meaning |
 |---|---|---|---|
-| `SLOTFIT_INKSCAPE`, `SLOTFIT_GHOSTSCRIPT`, `SLOTFIT_DWG2DXF` | — | `""` = find on `PATH` | converter program paths (§4.1.7) |
-| `SLOTFIT_CONVERT_TIMEOUT` | `convert-worker --timeout` | 60 [s] | time limit of one conversion |
-| `SLOTFIT_CONVERT_URL` | `--convert-url` | `""` = programs on this computer | the converter worker (§4.1.7) |
-| `SLOTFIT_CONVERT_TOKEN` | — | `""` = none | bearer token between the app and the worker |
+| `SLOTFIT_INKSCAPE`, `SLOTFIT_GHOSTSCRIPT`, `SLOTFIT_DWG2DXF` | — | `""` = find on `PATH` | converter program paths (§4.1.6) |
+| `SLOTFIT_CONVERT_TIMEOUT` | — | 60 [s] | time limit of one conversion |
 
 ## 12. Architecture
 
 ### 12.1 Repository and package
 
 ```
-pyproject.toml  uv.lock  LICENSE  README.md  Dockerfile  Dockerfile.convert  compose.yaml  .github/workflows/ci.yml
+pyproject.toml  uv.lock  LICENSE  README.md  Dockerfile  .github/workflows/ci.yml
 src/slotfit/
   __init__.py  __main__.py  cli.py  pipeline.py  settings.py  geom.py  parts.py  kerf.py  check.py
   render.py  report.py  font.py  files.py
-  importers/ (dxf, svg, pdf, hpgl, lightburn, step)  repair/  detect/  adjust/  corners/  templates/
+  importers/ (dxf, svg, pdf, lightburn, step)  repair/  detect/  adjust/  corners/  templates/
   exporters/  forms/  gui/
-  convert/ (backend, programs, importers, worker)   optional; the only code that runs external programs (§4.1.7)
+  convert/ (sandbox, programs, importers)   optional; the only code that runs external programs (§4.1.6)
   samples/  box-3mm.svg  egg-crate-3mm.dxf
-deploy/  compose.traefik.yaml  compose.nginx.yaml  nginx.conf          proxy presets for several app instances (§10)
 tests/  (one test module per module; tests/corpus/ with a README; tests/make_samples.py; tests/golden/;
         tests/fixtures/ with a writer per format for the fixtures of §13)
 docs/   SPEC.md  CHOICES.md  img/  diagrams/  ARCHITECTURE.md  DECISIONS.md  PROGRESS.md
 ```
 
 ```
-importers/ (dxf, svg, pdf, hpgl, lightburn, step) + convert/ (→ svg, pdf, dxf) ─► RawDrawing ─► repair/ (steps) ─► Drawing (parts, contours, pockets, loose, pass-through)
+importers/ (dxf, svg, pdf, lightburn, step) + convert/ (→ svg, pdf, dxf) ─► RawDrawing ─► repair/ (steps) ─► Drawing (parts, contours, pockets, loose, pass-through)
 templates/ (finger_box, tray, egg_crate, tab_box) ─────────► Drawing + Features ───────────────┐
                          detect/ (thickness, detectors, positions, mates) ─► Analysis (groups, features)
            settings (Project) ──► adjust ─► corners/ ─► kerf ─► check ─► Result
-                                  exporters/ (dxf, svg, part-dxf) · render (viewer and compare SVG) · report
+                                  exporters/ (dxf, svg) · render (viewer and compare SVG) · report
 cli ─► pipeline ◄─ gui (page, viewer component, forms, Files)
 ```
 
 | Module | Role |
 |---|---|
 | `geom` | `Line`, `Arc`, `Contour` (closed list of segments with stable ids and a depth), intersections, offsets, bulge ↔ arc, Shapely conversion for validity/area/containment only |
-| `importers` | `Importer` protocol by suffix (and content for `.ai`); DXF, SVG, PDF/AI, HPGL, LightBurn, STEP/IGES (flat bodies, optional extra: the topology pass and body records, §4.1.6); units; layer rules; depth patterns; the format table for `slotfit formats` |
-| `convert` | optional, §4.1.7: the program table, the sandboxed local backend, the worker client and the `convert-worker` server, and the converter importers registered through the entry point; imports no geometry module and no NiceGUI |
+| `importers` | `Importer` protocol by suffix (and content for `.ai`); DXF, SVG, PDF/AI, LightBurn, STEP/IGES (flat bodies, optional extra: the topology pass and body records, §4.1.5); units; layer rules; depth patterns; the format table for `slotfit formats` |
+| `convert` | optional, §4.1.6: the program table, the sandbox, and the converter importers registered through the entry point; imports no geometry module and no NiceGUI |
 | `repair` | `RepairStep` registry; straightening, dominant directions, corner joining; quality presets and the hand-drawn offer; chaining with a spatial index; `Repair` records |
 | `parts` | contours → parts with holes and pockets; numbering; validity |
 | `templates` | `Template` registry; the four generators (§4.6); the test oracle |
@@ -1324,7 +1269,7 @@ cli ─► pipeline ◄─ gui (page, viewer component, forms, Files)
 | `font` | the single-stroke font (§7.7) |
 | `settings` | every Pydantic model a user edits, with YAML short forms; loading and saving the project file |
 | `pipeline` | `analyse(source, project) -> Analysis` and `apply(analysis, project) -> Result`, with the stage cache below and the part chunks of §12.4; `export(result, project) -> dict[str, bytes]` |
-| `files` | the `Files` interface (§10) and the cache it holds (§4.1.6) |
+| `files` | the `Files` interface (§10) |
 | `forms` | Pydantic models as NiceGUI forms (§12.2) |
 | `cli`, `gui` | thin; no geometry |
 
@@ -1333,7 +1278,7 @@ then the stages after it run too. Every stage is a pure function of its inputs, 
 
 | Stage | Inputs besides the previous stage's output |
 |---|---|
-| read | the file's bytes, `import.page`, `units`, `scale`, `curve_tolerance`. The STEP/IGES topology pass and conversions have their own cache keys (§4.1.6, §4.1.7), so a re-read repeats them only when their keys change |
+| read | the file's bytes, `import.page`, `units`, `scale`, `curve_tolerance`. The STEP/IGES topology pass and conversions have their own cache keys (§4.1.5, §4.1.6), so a re-read repeats them only when their keys change |
 | flatten (STEP/IGES) | `import.flat_angle`, `import.flat_distance`, `import.part_spacing` |
 | classify | `layers` |
 | repair, parts | `repair`; the repair tolerances `min_segment`, `dedupe_distance`, `straighten_tolerance`, `arc_fit_tolerance`, `angle_snap`, `join_tolerance`, `max_gap` |
@@ -1341,8 +1286,7 @@ then the stages after it run too. Every stage is a pure function of its inputs, 
 | apply, per part chunk (§12.4) | the rest of `groups`, `parts`, `machine`, `features` (`mate` included: it changes joints, not detection), `corners`, `hardware` |
 | render, export | the viewer toggles; `export` |
 
-`quality` changes tolerances, not stages. It re-runs repair and what follows when a tolerance it sets changes. It
-never re-runs the read stage, because `curve_tolerance` is the same in every preset.
+`quality` changes tolerances, not stages: it re-runs repair and what follows, never the read stage.
 
 ### 12.2 Forms
 
@@ -1351,7 +1295,7 @@ never re-runs the read stage, because `curve_tolerance` is the same in every pre
 - `fields`: markers for `Advanced` fields, sliders and dropdowns (from `Literal`s or a supplied list); units read from
   `[brackets]` in field descriptions and shown after the input;
 - `panel`: `SettingsPanel(model, on_change)` — a form for a nested model with `on_change(model)` after every valid
-  edit (debounced 0.2 s), list fields with add/remove, inline validation errors on the field, a read-only mode, an
+  edit (debounced 0.3 s, §9.4), list fields with add/remove, inline validation errors on the field, a read-only mode, an
   Advanced switch, and open/closed sections remembered per tab;
 - `storage`: YAML load/save with the format-key check of §11.1 and crash-safe writes (write to a temporary file in the
   same folder, then rename).
@@ -1362,10 +1306,11 @@ It is small, tested on its own (models in, events out), and has no knowledge of 
 
 Every registry is a dict filled by the package itself and by Python **entry points** (`slotfit.importers`,
 `slotfit.repairs`, `slotfit.detectors`, `slotfit.corners`, `slotfit.templates`, `slotfit.exporters`). A plugin is a
-class with a `key`, a `label`, a Pydantic `Settings` model (shown in Advanced automatically) and one method. A plugin
-that fails to load is an error naming it, never skipped. Unknown keys give "unknown X 'y'; known: a, b, c". slotfit's
-own converter importers (§4.1.7) are registered through the `slotfit.importers` entry point too, so the package itself
-uses the plugin path.
+class with a `key`, a `label`, a Pydantic `Settings` model (shown in Advanced automatically) and one method. Built-in
+plugins' settings are the fields of §11.4; how a third-party plugin's settings join the project model is the builder's
+choice (DECISIONS.md). A plugin that fails to load is an error naming it, never skipped. Unknown keys give "unknown X
+'y'; known: a, b, c". slotfit's own converter importers (§4.1.6) are registered through the `slotfit.importers` entry
+point too, so the package itself uses the plugin path.
 
 ### 12.4 Performance targets
 
@@ -1388,12 +1333,11 @@ Cost grows about linearly with the number of segments, never with its square. Th
   nothing, so a later version can run them in parallel.
 - **Spatial indexes, never all pairs:** for chaining (§4.2), for kerf's self-intersection test (§7.6), and for the
   checks between features and between parts (§7.8).
-- **Stage cache** (§12.1): a setting re-runs only its own stage and the ones after it. A STEP/IGES file's topology
-  pass and a file's conversion run once per file (§4.1.6, §4.1.7).
+- **Stage cache** (§12.1).
 
 Tests use generated designs of 5 000 and 50 000 segments: many parts with features, plus one part whose outline alone
 has 20 000 segments, with kerf on. They check that:
-- the budgets hold, with a 3× margin;
+- every measured time is below 3 × its budget (CI machines are slower than a laptop);
 - after a thickness change (every chunk re-runs), the 50 000-segment apply time divided by the 5 000-segment one stays
   below 20, taking the median of three runs. Linear cost gives 10 and quadratic 100, so this holds on any machine;
 - with counting stubs, an edit of one feature's override re-runs exactly the chunk of its part (and of its mate's part,
@@ -1403,37 +1347,41 @@ has 20 000 segments, with kerf on. They check that:
 ## 13. Quality bar
 
 - **Template oracle (the main test).** For each template and random sizes and thicknesses (`hypothesis`, fixed
-  derandomised profile in CI): generate at t₁ with **explicit** counts (finger count, tabs per edge, tab pitch — `auto`
-  values change with t), export to DXF and SVG, re-open as a file, detect, re-fit to t₂ (keep_outside with
-  `sizes: outside`; keep_inside with `sizes: inside`), and compare with the template's own output at t₂:
-  same set of segments within 1e-6 mm, same features by kind and count, same position links. Tray: the walls and
-  bottom exactly; dividers, their mortises and cross-laps within |t₂ − t₁| (§4.6).
-- **Messiness fixtures.** The template outputs, corrupted on purpose: lines split and doubled, gaps up to 0.3 mm,
-  arcs polygonised, curves as splines, parts in blocks, mirrored inserts, inches, SVG at 72/90/96 dpi with nested
-  transforms, shared edges, pockets on colour layers. Each must repair to the clean design and detect the same
-  features.
-- **Hand-drawn fixtures.** Template outputs made to look drawn by hand, from a fixed seed: every line replaced by a
-  polyline whose points wander up to 0.3 mm (`rough`) or 0.8 mm (`hand_drawn`) from it, directions off by up to 1.5°
-  / 4°, the whole part rotated by 17°, corners with overshoots and gaps up to 0.5 / 2 mm, and one outline traced as
-  wobbly Béziers. With the matching quality each must repair to closed parts, detect the same features, and after
-  re-fitting have exactly straight, parallel slot walls; the geometry lies within 2 × `straighten_tolerance` of the
-  clean template's. The hand-drawn offer (§4.2) appears for them and not for the clean outputs.
-- **Formats.** Each template part set is written by test-side writers as DXF, SVG, PDF, HPGL and LightBurn and must
-  import to the same geometry (within 0.01 mm; HPGL within its 0.025 mm unit). STEP/IGES: the templates' parts are
-  extruded to bodies with OpenCASCADE (one with a pocket from the top, one with a pocket from the back, one chamfered,
-  i.e. not flat, inside an assembly with a placement) and must import as the same parts with the right thickness,
-  pockets and back pocket, and the chamfered body listed as skipped. A counting stub around the topology pass shows
-  it runs once per file. After opening, changing Drawing quality, `cluster_bandwidth`, `match_tolerance`, `flat_angle`,
-  `part_spacing`, the thickness or the machine settings runs no second pass. Re-opening the same bytes in the session
-  runs none, and neither does re-opening them locally after a restart (from the disk cache). A corrupted cache entry
-  is rebuilt without an error.
+  derandomised profile in CI; the builder picks ranges in which every segment, web and tab is at least 2 × max(t₁, t₂)
+  long, and logs them): generate at t₁ with **explicit** values (finger count, tabs per edge, tab width, tab pitch —
+  `auto` values change with t), export to DXF and SVG, re-open as a file, detect, re-fit to t₂ (keep_outside with
+  `sizes: outside`; keep_inside with `sizes: inside`), and compare with the template's own output at t₂: same set of
+  segments within 1e-6 mm, same features by kind and count, same position links. Tray: walls and bottom exactly except
+  the divider mortises; dividers, their mortises and cross-laps within |t₂ − t₁| (§4.6).
+- **Messiness.** The template outputs, corrupted on purpose: lines split and doubled, gaps up to 0.3 mm, arcs
+  polygonised, curves as splines, parts in blocks, mirrored inserts, inches, SVG at 72/90/96 dpi with nested
+  transforms, shared edges, pockets on colour layers. With `close_offered_gaps: true` and any unit offer accepted, each
+  repairs to the clean template's segments within 0.01 mm and detects the same features by kind and count.
+- **Hand-drawn.** Template outputs made to look drawn by hand, from a fixed seed: every line replaced by a polyline
+  whose points wander up to 0.1 mm (`rough`) or 0.4 mm (`hand_drawn`) from it, directions off by up to 1.5° / 4°, the
+  whole part rotated by 17°, corners with overshoots and gaps up to 0.25 / 0.9 mm (inside `join_tolerance`), and one
+  outline traced as wobbly Béziers. With the matching quality each repairs to closed parts within
+  2 × `straighten_tolerance` of the clean template's, detects the same features, and after re-fitting has slot walls
+  that are single lines, parallel within 1e-9°. The hand-drawn offer (§4.2) appears for them and not for the clean
+  outputs.
+- **Samples.** Both samples repair with no offer and no hand-drawn notice to their template's segments within
+  0.001 mm, and detect design 3.0 with the template's features by kind and count, all enabled.
+- **Detection.** Every template output detects design t with every feature enabled. A `tab_box` whose mortises are
+  drawn 0.15 mm narrower gives `design` t and `design_gap` t − 0.15. A `finger_box` at 3 mm beside one at 6 mm gives
+  the groups `3 mm sheet` and `6 mm sheet`, each holding its own box's features. A 3 mm slot in a 7 × 20 mm part is off.
+- **Formats.** Each template part set is written by test-side writers as DXF, SVG, PDF and LightBurn and must import
+  to the same geometry within 0.01 mm. STEP/IGES: the templates' parts are extruded to bodies with OpenCASCADE (one
+  with a pocket from the top, one with a pocket from the back, one chamfered, i.e. not flat, inside an assembly with a
+  placement) and must import as the same parts with the right thickness, pockets and back pocket, and the chamfered
+  body listed as skipped. A counting stub around the topology pass shows it runs once per file: after opening,
+  changing Drawing quality, `cluster_bandwidth`, `match_tolerance`, `flat_angle`, `part_spacing`, the thickness or the
+  machine settings runs no second pass, and re-opening the same bytes in the session runs none.
 - **Converters.** Tested with a stand-in program on `PATH` that writes a known SVG/PDF/DXF and records what it was
-  given. This covers the arguments, the timeout, the failure message, the `xvfb-run` wrapper and the sandbox: the clean
-  environment, the temporary `HOME`, the process tree ended on a timeout (no child left behind), and the folder
-  deleted. The worker runs the same stand-in behind `slotfit convert-worker` on a free port. Its tests cover a round
-  trip, every error answer, the token, the size limit, and a client result byte-identical to the local backend's.
-  With the programs installed, EPS, WMF and EMF fixtures exported from a template SVG by Inkscape (export needs no
-  display) must import to the same geometry, EPS through Ghostscript and WMF/EMF through Inkscape. A real CorelDRAW
+  given. This covers the arguments, the timeout, the failure message, the `xvfb-run` wrapper, the cache and the
+  sandbox: the clean environment, the temporary `HOME`, the process tree ended on a timeout (no child left behind), and
+  the folder deleted. Under `serve --public` the converter formats are listed as unavailable and the stand-in never
+  runs. With the programs installed, EPS, WMF and EMF fixtures exported from a template SVG by Inkscape (export needs
+  no display) must import to the same geometry, EPS through Ghostscript and WMF/EMF through Inkscape. A real CorelDRAW
   file and a DWG file cannot be generated with open tools: `tests/fixtures/external/` runs any `.cdr`/`.dwg` placed
   there with an expectation file, like the corpus.
 - **Environment-dependent tests** are marked `needs_inkscape`, `needs_ghostscript`, `needs_step`, `needs_dwg2dxf` and
@@ -1441,27 +1389,33 @@ has 20 000 segments, with kerf on. They check that:
   Inkscape, Xvfb, Ghostscript and the `step` extra, so they run there.
 - **Import boundary.** A test reads the imports of every module in `src/slotfit` with `ast` and checks these rules:
   - only `slotfit.convert` imports `subprocess`;
-  - `slotfit.convert` is reached only through its entry point, and from `cli` for the `convert-worker` command;
+  - `slotfit.convert` is reached only through its entry point;
   - `slotfit.convert` imports no geometry module and no NiceGUI;
   - only the STEP topology pass imports OCP;
   - only `gui` and `forms` import NiceGUI.
 - **Performance.** The tests of §12.4.
-- **Reliefs.** Unit tests of the relief formulas against the numbers in §7.4 and CHOICES.md's table; a design with
-  dogbones for 6.35 mm, re-targeted for 6 mm with u = 0.2, has only the new reliefs; `auto` puts each style where §7.5
-  says.
-- **Blind and nuts.** A `tab_box` whose wall mortises are made blind shortens every mated bottom tab; an M3 `tab_box`
-  re-fitted keeps the screw length reaching the nut.
-- **Joints.** An `egg_crate` strip edited so that two of its slots are 0.3 mm apart is re-fitted 1 mm thicker, so the
-  web between the slots would flip. The failing slots and every mate of theirs keep their original geometry; the
-  error lists each joint; and `fit` exits 1. Switching off one feature of a mated pair leaves its mate unchanged, with
-  a warning. `mate: none` lets the other feature adjust alone. Every template feature has its mates, and the template
-  oracle never rolls a joint back.
+- **Reliefs and kerf.** The relief formulas give the numbers of §7.4 and CHOICES.md's table to 0.01 mm. A
+  `finger_box` with dogbones for a 6.35 mm cutter, re-targeted for 6 mm with u = 0.2, has only relief arcs of radius
+  3.05 mm. With `auto`, every relief of every template has the style and wall of §7.5's table. With kerf 0.15, every
+  outer contour equals the kerf-free one offset outward by 0.075 mm and every hole inward (within 1e-6 mm), arcs still
+  arcs.
+- **Checks.** Each E and W of §7.8 has a fixture that raises it; the template outputs with `process: none` raise none.
+- **Blind and nuts.** A `tab_box` whose wall mortises are made blind has every mated bottom tab `depth − 0.2` mm deep.
+  In an M3 `tab_box` re-fitted with either anchor, each nut cross-cut's centre stays `screw_length − 2` mm from its
+  wall's outer face.
+- **Joints.** An `egg_crate` export 23.3 mm long with one cell along L, overhang 10 and t = 3 (two slots 0.3 mm apart
+  on each strip along L) is re-opened, those slots are linked by hand (`mate`) to their crossing slots, and it is
+  re-fitted to 4 mm, so the web between them would flip. Those slots and their mates keep their original geometry, the
+  error lists each joint, and `fit` exits 1. Switching off one feature of a mated pair leaves its mate unchanged, with
+  a warning; `mate: none` lets the other adjust alone. Every template feature has its mates, and the template oracle
+  never rolls a joint back.
 - **Hostile files.** The fixtures are SVGs with a billion-laughs DTD, an external entity, `<image>`, `<use>` and CSS
   `url()` pointing at `http://` and `file://` URLs, `<script>`, `<foreignObject>`, an `on…` attribute and an `.svgz`
-  bomb, plus a LightBurn file with an entity bomb and a DXF with an external reference. Each is refused with its
-  message or imports with the references counted. Meanwhile a guard fails any socket connection, and any file open
-  outside the test's input, so a test shows that nothing is fetched. The viewer's SVG of these files contains no
-  script, event attribute or external reference.
+  bomb, plus a LightBurn file with an entity bomb and a DXF with an external reference. The billion-laughs and
+  external-entity SVGs and both bombs are refused with their messages; the others import, with each removal counted in
+  the summary. Meanwhile a guard fails any socket connection, and any file open outside the test's input, so a test
+  shows that nothing is fetched. The viewer's SVG of these files contains no script, event attribute or external
+  reference.
 - **Unit guess.** Fixtures: the messiness fixtures in inches and at 72/90/96 dpi (one offer each); a mm design declared
   as inches (offer ÷25.4); a 600 × 400 mm design with 1 mm slots (no inch offer, since at ×25.4 it would be 15 m
   wide); a design whose thickness is between 3 mm and 1/8″ (no offer; both stock sizes named); and a STEP file
@@ -1469,12 +1423,20 @@ has 20 000 segments, with kerf on. They check that:
 - **CLI.** Every command and exit code; `fit` output names; the input never overwritten; the same run twice gives
   byte-identical files; GUI export and CLI `fit` give byte-identical files for the same project.
 - **Real files.** `tests/corpus/` runs every file present there against an expectation file next to it
-  (`<name>.expect.yaml`: parts, features per kind, design thickness). The repository ships copies of the two samples there as
-  the first entries; real downloaded designs are added later by their owners — no code change needed.
+  (`<name>.expect.yaml`: parts, features per kind, design thickness). The repository ships copies of the two samples
+  there as the first entries; real downloaded designs are added later by their owners — no code change needed.
 - Golden output files for DXF and SVG of each template (byte-identical), rewritten with `SLOTFIT_UPDATE_GOLDEN=1`.
-- GUI: page tests with NiceGUI's `User` test fixture (open a sample, change thickness, see the list change, tag a
-  feature, the standard flow in ≤ 5 interactions, export); one Playwright test of the viewer's hover/click (in the
-  optional browser group); the online mode's limits and session isolation.
+- **Project files.** A saved project loads back equal to the model. Feature overrides, manual tags and corner
+  overrides apply by key after the design is moved by (100, 50) mm; a key that no longer matches is reported; another
+  `source.sha256` warns; a file without `slotfit: 1` exits 2.
+- **GUI.** Page tests with NiceGUI's `User` fixture: after opening the box sample and setting thickness 4, every finger
+  edge in the Features list reads 3.00 → 4.00; tagging a feature adds it to the list; the standard flow takes ≤ 5
+  interactions and writes the same files as CLI `fit`; every repair, skipped feature, position link and problem of the
+  messiness fixtures appears in the lists and the report. One Playwright test (optional browser group): hovering a
+  feature shows its tooltip, clicking it selects its row.
+- **Online.** An upload over `--max-upload` and a design over 100 000 segments are refused with a message; two sessions
+  never see each other's files or results; a session's files are gone after `--session-ttl`; a stage over
+  `--job-timeout` is stopped and reported; `/health` answers `ok`.
 - CI on every push runs two jobs:
   - **core**: Python 3.13 and 3.14 with no extras and no external programs, as a standard user installs it. It runs
     ruff, ruff format, strict mypy and every test; the environment-dependent tests skip.
@@ -1482,13 +1444,9 @@ has 20 000 segments, with kerf on. They check that:
 
 ## 14. Code conventions
 
-- Paths as `(x, y, bulge)` vertices, as in DXF LWPOLYLINE, so arcs survive import, editing and export exactly;
-  endpoint chaining with a close tolerance; canonical start points so ids are stable.
-- DXF written with ezdxf's fixed-metadata option (no timestamps or GUIDs), so output is byte-identical.
-- Registries filled by the package and by entry points, with "unknown X; known: …" errors.
+- Contours are segment lists (§3), converted to and from `(x, y, bulge)` vertices only at DXF import and export, so arcs
+  survive exactly; canonical start points keep ids stable.
 - One pipeline: the GUI and the CLI produce output through the same functions.
-- The GUI keeps drafts separate from saved files, works in the background after a quiet period, and never fails
-  silently: every background error is shown.
 - Steps with their own settings (repair steps, detectors, corner styles, templates) run in a fixed order; no
   user-reorderable pipeline.
 - Docs: a one-page `docs/ARCHITECTURE.md`, a one-line-per-decision `docs/DECISIONS.md`, and `docs/PROGRESS.md` (the
@@ -1497,100 +1455,77 @@ has 20 000 segments, with kerf on. They check that:
 ## 15. Milestones
 
 Build in this order; tests, ruff and mypy green after each; commit after each with the milestone in the message; tick
-it in `docs/PROGRESS.md`. The CLI works from milestone 8.
+it in `docs/PROGRESS.md`. Each milestone is done when the §13 tests named after it pass; a test whose subject comes
+later (detection on the messiness fixtures, say) gains those assertions at that later milestone.
 
-1. Repo skeleton: `pyproject.toml`, uv lock, CI (the core and full jobs, §13), LICENSE, README stub,
-   `docs/ARCHITECTURE.md`, `DECISIONS.md`, `PROGRESS.md`; `settings` models (§11.4) with YAML round-trip tests; the
-   `forms` package with its tests.
-2. `geom` (lines, arcs, bulges, intersections, offsets); `font`; the four templates (§4.6) with SVG/DXF export of a
-   plain drawing; `tests/make_samples.py` and the samples.
-3. DXF import (all entity types, blocks, units, depth layers), `RawDrawing`.
-4. Repair steps with the quality presets, straightening, dominant directions and corner joining; part building; the
-   messiness and hand-drawn fixtures; the hand-drawn offer.
-5. SVG import with its cleaning (§4.1.2), units, and the unit guess with its thickness and size tests (§4.1.8); the
-   hostile-file and unit-guess fixtures.
-6. More formats: PDF/AI, HPGL, LightBurn, STEP/IGES flat bodies (extra `step`) with the topology pass and its cache
-   (§4.1.6); the `convert` module with the sandboxed local backend (§4.1.7) for Inkscape (CorelDRAW, WMF/EMF),
-   Ghostscript (EPS/PS, old AI) and `dwg2dxf` (DWG); the import-boundary test; `slotfit formats`; the format fixtures.
-7. Detection: measures, clustering, groups, the seven detectors, position links, confidence, mates, ids and keys.
-8. Adjustment (§6.8) with wall squaring, position links and joint rollback, passing the template oracle and the joint
-   tests; layer templates;
-   `slotfit inspect`, `fit`, `new`.
-9. Corner styles with allowance and matchers, `auto` placement, kerf, checks, report, compare SVG; the part chunks,
-   the spatial indexes and the performance tests (§12.4).
-10. Blind housings and captive nuts.
-11. Project files with overrides, tags and keys; `--project`.
-12. GUI: layout, viewer, forms, live preview, tag mode, templates, export dialog, samples, the standard-flow test.
-13. Online mode (the session `Files`, limits, session cleanup, `/health`); the converter worker (`slotfit
-    convert-worker`, `--convert-url`); `Dockerfile`, `Dockerfile.convert` and `compose.yaml`; the proxy presets in
-    `deploy/`; coupon, per-part exporter.
-14. Finish: README (what it is, install with `uv` and nothing else, the optional converter programs or worker for
-    CorelDRAW, EPS, WMF/EMF and DWG, quickstart for GUI and CLI, screenshots of the page with a sample
-    made with Playwright, the safety and privacy notes, how to add corpus files), `CHANGELOG.md`, version 0.1.0 in
-    `pyproject.toml`, a git tag `v0.1.0`. Nothing is published to a package index.
+1. Skeleton: `pyproject.toml`, uv lock, CI (§13), LICENSE, README stub, `docs/ARCHITECTURE.md`, `DECISIONS.md`,
+   `PROGRESS.md`; the `settings` models (§11.4) and `forms`. — Every model round-trips through YAML with its short
+   forms, an unknown key fails as `file: field: message`; the `forms` tests.
+2. `geom`, `font`, the four templates (§4.6) with DXF/SVG export of a plain drawing; `tests/make_samples.py` and the
+   samples. — Unit tests of `geom` and of each construction rule of §4.6; template golden files.
+3. DXF import, layer rules, depth layers, `RawDrawing`. — Formats (DXF).
+4. Repair with the quality presets and the hand-drawn offer; part building. — Messiness and Hand-drawn (repair only).
+5. SVG import with its cleaning. — Formats (SVG), Hostile files.
+6. PDF/AI, LightBurn, STEP/IGES with the topology pass and its cache; the `convert` module; `slotfit formats`. —
+   Formats, Converters, Import boundary.
+7. Detection: measures, clustering, groups, the seven detectors, position links, confidence, mates, ids and keys; the
+   unit guess. — Detection, Unit guess, Samples; detection in Messiness and Hand-drawn.
+8. Adjustment (§6.8) with wall squaring, position links, joint rollback and feature overrides by key; exporters with
+   layer templates and per-part files; report and compare SVG; `slotfit inspect`, `fit`, `new`. — Template oracle,
+   Joints, CLI (those commands).
+9. Corner styles, matchers and `auto`; kerf; checks; the part chunks and spatial indexes. — Reliefs and kerf, Checks,
+   Performance.
+10. Blind housings, captive nuts, `slotfit coupon`. — Blind and nuts, coupon golden files.
+11. Project files: save and load, `--project`, manual tags, corner overrides. — Project files.
+12. GUI. — GUI.
+13. Online mode; `Dockerfile`. — Online, and the Docker point of §16.
+14. Finish: README (what it is, install with `uv` and nothing else, the optional converter programs, deployment,
+    quickstart for GUI and CLI, screenshots of a sample made with Playwright, the safety and privacy notes, how to add
+    corpus files), `CHANGELOG.md`, version 0.1.0 in `pyproject.toml`, a git tag `v0.1.0`. Nothing is published to a
+    package index.
 
 **Later (keep the code ready, do not build):** dovetails and angled fingers, crush ribs, whole-assembly mating,
 automatic through-to-blind conversion of a whole design, more templates only by the rule of §1.3, a desktop package.
 
 ## 16. Definition of done (v1)
 
-- All milestones ticked in `docs/PROGRESS.md`; CI green in both jobs (ruff, ruff format, strict mypy, tests), the
-  core job with no extras and no external programs.
-- The two samples and every template open, repair, detect and re-target correctly from the GUI and the CLI, with
-  byte-identical output between the two; the corpus test passes on what is in `tests/corpus/`.
-- Every format of §4.1 imports its fixtures. Converter formats do so where the program is installed, both locally and
-  through the worker; the converter image has the programs, and DWG where the distribution provides `dwg2dxf`. The
-  hand-drawn fixtures straighten and re-fit.
-- The standard GUI flow takes ≤ 5 interactions (test).
-- Every repair, skipped feature, position link and problem is visible in the GUI and the report.
-- The online mode passes its limit and isolation tests. Both Docker images build, and `compose.yaml` runs them with a
-  converter format (EPS) imported through the worker. If Docker is not available in the build environment, the files
-  are written and the README says they were not built there.
-- Both proxy presets in `deploy/` start with three app instances and the converter worker, and `nginx -t` accepts
-  `nginx.conf`. Through each preset, the standard GUI flow passes ten times in a row in Playwright. Without sticky
-  sessions it would fail about two times in three.
+- All milestones ticked in `docs/PROGRESS.md`. Both CI jobs' commands pass in the build environment (ruff, ruff
+  format, strict mypy, tests; the core job with no extras and no external programs); the GitHub Actions run is checked
+  after the push where the session can read it.
+- The two samples and every template pass the Samples and Template oracle tests, and GUI export and CLI `fit` give
+  byte-identical output; the corpus test passes on what is in `tests/corpus/`.
+- Every format of §4.1 imports its fixtures; converter formats where the program is installed. The hand-drawn
+  fixtures straighten and re-fit.
+- The standard GUI flow takes ≤ 5 interactions, and every repair, skipped feature, position link and problem of the
+  messiness fixtures appears in the report and the GUI's lists (tests).
+- The online mode passes its limit and isolation tests.
+- Docker: the image builds and, run, passes the standard GUI flow in Playwright. Where the build environment has no
+  Docker, the file is written and the README and the final report say it was not built there.
 - The performance targets of §12.4 hold at 5 000 and 50 000 segments.
 - The quality bar of §13 holds.
 
 ## 17. Decisions
 
-- **Name:** slotfit (package `slotfit`, command `slotfit`).
-- **Platform:** a single-page NiceGUI app; local first, online-ready (§10).
-- **Forms:** slotfit's own `forms` package (§12.2); no dependency on any other application framework.
-- **Licence:** MIT; all code, the templates included, is slotfit's own.
+Each is specified in the section named; this list is the summary.
+
+- **Name and licence:** slotfit (package and command `slotfit`); MIT, all code, the templates included, slotfit's own.
+- **Platform:** a single-page NiceGUI app with slotfit's own `forms` package; local first, online-ready (§10, §12.2).
+- **Python:** ≥ 3.13, developed and shipped on 3.14; every dependency, the `step` extra included (capped < 3.15 for
+  now), installs on both.
 - **Templates:** four own generators with at most six visible fields each (§4.5, §4.6).
-- **Hidden relief:** in blind housings, T-bones into the housing's end walls, cut at pocket depth, under the entering
-  part's shoulders (§7.5). Generalised as `corners: auto`, which puts every relief where the mating part hides it.
-- **Minimal reliefs:** a corner allowance that lets reliefs stop short of the true corner, for dogbones and T-bones
-  (§7.4); its default comes from `material` (wood 0.2 mm, others 0).
-- **Depth in output:** a layer-name template with presets, `cam` the default for routers; one colour per depth in SVG
-  (§8.1).
-- **Blind housings:** router only, per feature, opt-in; a mated tab is shortened (§6.6).
-- **In v1:** manual tagging, position links, captive nuts, pockets in the input.
-- **Depth anchor default:** `keep_outside`, with a one-click question once per file that has finger edges (§6.3).
-- **Python:** ≥ 3.13, developed and shipped on 3.14; every dependency, the `step` extra included, installs on both
-  (the `step` extra caps at < 3.15 for now).
-- **Default process:** `laser` (most downloaded designs are laser files); the GUI remembers the last choice.
-- **Formats:** native DXF, SVG, PDF/AI, HPGL, LightBurn and STEP/IGES flat bodies (optional extra); CorelDRAW and
-  WMF/EMF through Inkscape, EPS/PS and old AI through Ghostscript, DWG through LibreDWG's `dwg2dxf`, as separate
-  programs (§4.1).
-- **Converter isolation:** external programs run only in the optional `convert` module, sandboxed, either on this
-  computer or in a separate converter worker with its own Docker image. The public app never runs them and its image
-  does not contain them. Their paths are host settings, never project settings (§4.1.7, §10, §11.5). OpenCASCADE stays
-  in the app as the `step` extra, because it is a Python wheel rather than a system program; the process pool contains
-  its crashes.
-- **OpenCASCADE once per file:** a topology pass in a separate process turns a STEP/IGES file into body records. The
-  records are cached by file hash; nothing after the pass calls OCP (§4.1.6).
-- **Scaling:** apply runs in part chunks with a digest cache, and every pairwise test uses a spatial index, so cost
-  grows linearly up to 50 000 segments (§7.6, §12.4).
-- **Joints adjust together:** mated features form joints that adjust as a whole or roll back together. A rolled-back
-  joint is an error, so a result whose two sides of a joint do not match is never reported as good (§6.8, §7.8).
-- **Untrusted files:** importers never follow references outside the file. SVG is parsed with defusedxml and cleaned
-  before svgelements sees it, the same way locally and online (§4.1, §4.1.2).
-- **Unit guess:** a unit interpretation must make both the thickness and the overall size plausible; offers stay one
-  click, never automatic (§4.1.8).
-- **Several online instances:** per-tab state on one instance means sticky sessions. Presets for Traefik (cookie, the
-  recommended one) and nginx (IP hash) ship in `deploy/`, and preferences stay in the browser (§10).
-- **Imperfect drawings:** one *Drawing quality* field with four presets sets all repair and matching tolerances;
-  straightening, dominant-direction squaring, corner joining and wall squaring make traced and hand-drawn files
-  processable (§4.2).
+- **Reliefs:** a corner allowance from `material` keeps them small; `corners: auto` puts each where the mating part
+  hides it, including invisible T-bones in blind housings (§7.4, §7.5).
+- **Depth in output:** layer-name templates with presets, `cam` for routers; one colour per depth in SVG (§8.1).
+- **In v1:** manual tagging, position links, captive nuts, pockets in the input, blind housings (router only, per
+  feature, opt-in; a mated tab is shortened, §6.6).
+- **Defaults:** process `laser`; depth anchor `keep_outside`, asked once per file with finger edges (§6.3, §7.1).
+- **Formats:** native DXF, SVG, PDF/AI, LightBurn and STEP/IGES flat bodies; the rest through separate programs
+  (§4.1). External programs run only in the optional, sandboxed `convert` module on this computer, never in the online
+  app; their paths are host settings (§4.1.6, §11.5). OpenCASCADE is read once per file, in a
+  separate process, into cached body records (§4.1.5).
+- **Untrusted files:** importers never follow references outside the file; SVG is cleaned before parsing (§4.1.2).
+- **Imperfect drawings:** one *Drawing quality* field sets every repair and matching tolerance (§4.2); a unit offer
+  must make thickness and size plausible and is never automatic (§4.1.7).
+- **Joints adjust together** or roll back together, and a rollback is an error (§6.8, §7.8).
+- **Scaling:** part chunks with a digest cache and spatial indexes keep cost linear to 50 000 segments (§12.4).
+- **Online:** one instance in one Docker image; several would need sticky sessions (§10).

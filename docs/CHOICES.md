@@ -21,7 +21,7 @@ design as drawn · orange = what slotfit moved or added · red = material a cutt
 | 5 | [Depth anchor](#5-depth-anchor) | `depth_anchor` | `keep_outside`, asked once |
 | 6 | [Position links](#position-links) | `features[].position` | detected |
 | 7 | [Fit and kerf](#7-fit-and-kerf) | `fit`, `clearance`, `kerf` | `snug`, kerf 0 |
-| 8 | [Relief shape and corner allowance](#8-relief-shape-and-corner-allowance) | `corners`, `corner_allowance` | `auto`, by material |
+| 8 | [Relief shape and corner allowance](#8-relief-shape-and-corner-allowance) | `corners`, `corner_allowance` | by process, by material |
 | 9 | [Where reliefs go: `auto`](#9-where-reliefs-go-corners-auto) | `corners: auto` | router |
 | 10 | [Blind housings](#10-blind-housings) | `features[].blind`, `depth` | off |
 | 11 | [Captive nuts](#11-captive-nuts) | `keep`, screw size | `screw_length` |
@@ -57,8 +57,8 @@ every such measure and clusters them:
 ![Thickness estimate](img/thickness-estimate.svg)
 
 - The cluster where gaps *and* steps agree is almost certainly the material thickness, so it wins.
-- Slots slightly narrower than the fingers (2.85 vs 3.00) are one cluster: the design had a press fit built in, and
-  the summary says so.
+- Slots slightly narrower than the fingers (2.85 vs 3.00) are paired into one cluster: the design had a press fit
+  built in, and the summary says so.
 - Other clusters are offered as alternatives, or as extra **thickness groups** for designs that mix sheets. A slot
   measures the sheet that *enters* it, so groups are named by sheet ("6 mm sheet"), not by part.
 
@@ -67,7 +67,7 @@ every such measure and clusters them:
 | accept the estimate (default) | nearly always |
 | pick an alternative | a design with few joints, where a decorative pattern outvotes them |
 | type a value | the file has no detectable features; then tag them (§14) |
-| `match_tolerance`, `thickness_range` (Advanced) | very sloppy files, or unusual stock (< 0.8 or > 30 mm) |
+| `match_tolerance`, `thickness_min` / `thickness_max` (Advanced) | very sloppy files, or unusual stock (< 0.8 or > 30 mm) |
 
 ## 3. Cleaning up a file
 
@@ -232,7 +232,7 @@ other face — with end-wall T-bones under the shoulders, the reliefs are invisi
 | Choice | Default | Notes |
 |---|---|---|
 | Blind (per mortise or slot) | off | router only; a downloaded laser design stays through-cut unless you ask |
-| `depth` | ½ × target | at most target − 1.5 mm |
+| `depth` | ½ × the target of the part's own sheet | more than that target − 1.5 mm is an error |
 | `bottom_clearance` | 0.2 mm | the mating tab is made this much shorter than the pocket, so the shoulder seats first |
 | mate's tab | shortened automatically | when the mate is known; otherwise the report names the tab to shorten and the check reminds you |
 
@@ -245,7 +245,8 @@ The pocket goes to its own depth layer (§13), so the CAM knows to pocket it rat
 The T-slot screw joint of laser boxes. When the sheet the screw passes through gets thicker, the nut's cross-cut moves
 toward the edge by the same amount, so the **same screw** still reaches the nut (`keep: screw_length`, default);
 `keep: nut_position` keeps the cut where it is (and you buy longer screws). The screw hole in the other part follows
-its position link (1.5 t in for a raised bottom, t/2 for a flush joint). Advanced: change the screw size (M2.5–M6, from an editable table) or the screw length.
+its position link (1.5 t in for a raised bottom, t/2 for a flush joint). Advanced: change the screw size (M2.5–M6,
+from an editable table) or the screw length.
 
 With a 6 mm router cutter the nut's cross-cut (2.4 mm wide for M3) cannot be cut; the check says so. Captive nuts are
 mostly a laser feature.
@@ -279,12 +280,13 @@ DXF and SVG carry no depth, so pockets go on **layers named by a template**:
 
 | Preset | Through cuts | Pockets | Engraving | Default for |
 |---|---|---|---|---|
-| `cam` | `OUTLINE`, `CUT_IN` | `POCKET_Z{depth}` | `ENGRAVE` | routers; also per-part files (`--format part-dxf`) |
+| `cam` | `OUTLINE`, `CUT_IN` | `POCKET_Z{depth}` | `ENGRAVE` | routers |
 | `simple` | `CUT` | `POCKET_{depth}MM` | `ENGRAVE` | lasers and `none` |
-| `custom` | your template, with `{kind}`, `{depth}`, `{part}` | | | |
+| `custom` | your template per kind, with `{depth}` and `{part}` | | | |
 
 SVG gets one Inkscape-style layer group per layer and one colour per layer (red cut, blue engrave, a fixed sequence for
-pocket depths), listed in the report. Presets for specific CAM programs are added once their import conventions are
+pocket depths), listed in the report. `--per-part` writes one file per part, each moved to the origin, for CAM and
+nesting software. Presets for specific CAM programs are added once their import conventions are
 verified; they are only templates.
 
 ## 14. The page
@@ -306,20 +308,19 @@ verified; they are only templates.
 | Files | open/save next to the design, or upload/download | upload/download only |
 | State | per browser tab | per browser tab, nothing shared, deleted after the session |
 | Limits | none | 10 MB, 100 000 segments, 10 s per step |
-| Converter formats (CorelDRAW, EPS, WMF/EMF, DWG) | the programs on your computer, or a converter worker | only through a separate converter worker |
-| Use for | your own workshop | a public helper site (two Docker images ship with v1: the app and the converter worker) |
+| Converter formats (CorelDRAW, EPS, WMF/EMF, DWG) | the programs on your computer | not available |
+| Use for | your own workshop | a public helper site (one Docker image, one instance) |
 
 The same code runs both; the core never touches the filesystem.
 
-**Why a separate converter worker.** Inkscape and Ghostscript are large, and they parse untrusted files in C and C++.
-They live in their own optional module, and online in their own container with no network and a time limit. That
-keeps the app small, lets `uv tool install slotfit` work with nothing else installed, and keeps a converter crash or
-exploit away from the app and from other visitors' files.
+**Why no converters online.** Inkscape and Ghostscript are large, and they parse untrusted files in C and C++. They
+live in their own optional module and run only on your own computer, sandboxed. That keeps the app small, lets
+`uv tool install slotfit` work with nothing else installed, and keeps a converter crash or exploit away from other
+visitors' files.
 
-**Several app instances.** Each browser tab talks to one app process over a websocket, so a public site with several
-instances needs a proxy with sticky sessions. Two presets ship in `deploy/`: Traefik with a sticky cookie (recommended)
-and nginx with IP hashing (simpler, but a phone that changes networks loses its session). An instance holds nothing
-worth keeping, so losing one only means a reload.
+**One instance.** Each browser tab talks to one app process over a websocket, so a public site with several instances
+would need a proxy with sticky sessions. v1 runs one; an instance holds nothing worth keeping, so a restart only means
+a reload.
 
 ## 16. Quick recipes
 
@@ -341,24 +342,22 @@ worth keeping, so losing one only means a reload.
 |---|---|---|
 | DXF, SVG | built in | layers, colours, blocks, transforms and units are read |
 | PDF, Illustrator (PDF-compatible, the default) | built in | vector paths of one page (`--page`); text and images are not imported |
-| HPGL / PLT | built in | pens become layers |
 | LightBurn (`.lbrn`, `.lbrn2`) | built in | cut layers keep their colours; fill layers are engraving |
 | STEP, IGES | built in, optional extra `step` | each **flat body** becomes a part: outline, through holes, pockets with their depth; the body thickness is used as the sheet thickness; bodies that are not flat (chamfers, curves) are listed and skipped; pockets from the back go to a separate layer |
-| CorelDRAW (`.cdr`), WMF, EMF | through Inkscape | Inkscape on your computer, or a converter worker; layer names are kept |
-| EPS, PS, old Illustrator | through Ghostscript, then read as PDF | Ghostscript on your computer, or a converter worker |
+| CorelDRAW (`.cdr`), WMF, EMF | through Inkscape | Inkscape on your computer; layer names are kept |
+| EPS, PS, old Illustrator | through Ghostscript, then read as PDF | Ghostscript on your computer |
 | DWG | through LibreDWG's `dwg2dxf` | DWG is a closed format; saving as DXF in the drawing program works too |
 
 `slotfit formats` shows which of these work on your computer. Raster images (PNG, JPG) are refused: trace them to
 vectors first — and then use Drawing quality `rough`.
 
 The converter programs are optional: slotfit installs and runs without them. When they are used, they run sandboxed,
-in a temporary folder with a time limit and a clean environment. That happens either on your computer or in a
-converter worker (`slotfit convert-worker`, with its own Docker image), which a public instance or a computer without
-Inkscape reaches with `--convert-url`. Program paths are set with environment variables, never in a project file, so
-a project file that came with a download cannot run a program.
+in a temporary folder with a time limit and a clean environment, on your computer only. Program paths are set with
+environment variables, never in a project file, so a project file that came with a download cannot run a program.
 
 Files are never trusted. An SVG is cleaned before it is read: scripts, links to other files or websites, and XML
 entity tricks are removed or refused. No format can make slotfit fetch anything, on your computer or online.
 
-OpenCASCADE reads a STEP or IGES file once, and the bodies it finds are cached. Changing the drawing quality, the
-tolerances or the thickness never re-reads the file, and opening it again skips the slow read.
+OpenCASCADE reads a STEP or IGES file once, and the bodies it finds are kept for the session. Changing the drawing
+quality, the tolerances or the thickness never re-reads the file, and opening it again in the session skips the slow
+read.
