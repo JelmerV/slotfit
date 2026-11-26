@@ -1,0 +1,25 @@
+# Architecture
+
+One page; SPEC §12 is the full description.
+
+```
+importers/ (dxf, svg, pdf, lightburn, step) + convert/ ─► RawDrawing ─► classify (layer rules) ─► repair/ ─► parts ─► Drawing
+templates/ ─────────────────────────────────────────────────────────────────────────────────────► Drawing + Features
+Drawing ─► detect/ (measures, clusters, groups, detectors, positions, mates) ─► Analysis
+Analysis + Project ─► adjust/ (edge moves, joints) ─► per-part chunks: regenerate ─► corners/ ─► kerf ─► part checks
+                  ─► cross-part checks ─► Result ─► exporters/ (dxf, svg) · render (viewer, compare) · report
+cli ─► pipeline ◄─ gui (NiceGUI page, viewer component, forms, Files)
+```
+
+- **Core** (`geom`, `importers`, `repair`, `parts`, `detect`, `adjust`, `corners`, `kerf`, `check`, `exporters`, `render`,
+  `report`, `templates`, `font`, `settings`, `pipeline`) takes and returns bytes and models; it never touches the
+  filesystem and never imports NiceGUI.
+- **Geometry** is lines and arcs (`geom.Line`, `geom.Arc`), held in closed `Contour`s with stable segment ids. Arcs are
+  exact (centre, ends, direction) from import to export.
+- **Settings** (`settings.Project`) are Pydantic models that are forms and YAML at once; `forms` renders them.
+- **Registries** (importers, repairs, detectors, corners, templates, exporters) are dicts filled by the package and by
+  entry points; the external converters (`convert`) are registered only through the `slotfit.importers` entry point.
+- **Pipeline**: `analyse(source, project) -> Analysis`, `apply(analysis, project) -> Result`, `export(result,
+  project) -> dict[str, bytes]`, with a stage cache and per-part chunks keyed by digests.
+- **Processes**: the STEP topology pass and the converters run in a process pool (one worker for the CLI); the GUI runs
+  the other stages in a worker thread off the event loop.

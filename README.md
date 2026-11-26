@@ -8,8 +8,8 @@ joints and captive nuts that depend on the material thickness, and lets you set 
 with router corner reliefs that stay small and, where the joint allows, hidden. Four built-in templates make a box, a
 tray, an egg-crate or a tab-and-slot box from a few fields.
 
-> **Status:** specification complete, implementation not started. This README is replaced by the real one at the
-> end of the build (SPEC §15, milestone 14).
+> **Status:** under construction, milestone by milestone (see [docs/PROGRESS.md](docs/PROGRESS.md)). This README is
+> replaced by the real one at the end of the build (SPEC §15, milestone 14).
 
 ## Documents
 

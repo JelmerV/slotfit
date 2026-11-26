@@ -1,0 +1,78 @@
+[project]
+name = "slotfit"
+version = "0.0.1"
+description = "Re-fit downloaded flat-pack designs (DXF, SVG, PDF, STEP, ...) to the sheet you actually have."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+authors = [{ name = "slotfit contributors" }]
+classifiers = [
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Multimedia :: Graphics :: Editors :: Vector-Based",
+]
+dependencies = [
+    "ezdxf>=1.3",
+    "shapely>=2",
+    "pydantic>=2.11",
+    "pyyaml>=6",
+    "svgelements>=1.9",
+    "pdfminer.six>=20231228",
+    "defusedxml>=0.7",
+    "nicegui>=3",
+]
+
+[project.optional-dependencies]
+step = ["cadquery-ocp>=7.8; python_version < '3.15'"]
+
+[project.scripts]
+slotfit = "slotfit.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "hypothesis>=6", "mypy>=1.13", "ruff>=0.8", "types-PyYAML"]
+browser = ["playwright>=1.48"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/slotfit"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 128
+target-version = "py313"
+extend-exclude = ["docs/diagrams"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PL", "C4", "PIE", "RET"]
+ignore = ["PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004", "PLW2901", "RUF001", "RUF002", "RUF003", "PLC0415", "PLW0603", "SIM108", "RET504", "PLR0917", "E741"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["src", "tests"]
+plugins = ["pydantic.mypy"]
+warn_unreachable = false
+
+[[tool.mypy.overrides]]
+module = ["svgelements.*", "shapely.*", "pdfminer.*", "defusedxml.*", "OCP.*", "playwright.*", "ezdxf.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "needs_inkscape: needs Inkscape (and xvfb-run without a display)",
+    "needs_ghostscript: needs Ghostscript",
+    "needs_step: needs the step extra (cadquery-ocp)",
+    "needs_dwg2dxf: needs LibreDWG's dwg2dxf",
+    "browser: needs the browser dependency group (playwright) and Chromium",
+    "slow: long-running (performance) tests",
+]
+filterwarnings = ["ignore::DeprecationWarning:svgelements.*"]
