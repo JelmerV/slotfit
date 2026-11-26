@@ -304,9 +304,15 @@ verified; they are only templates.
 | Files | open/save next to the design, or upload/download | upload/download only |
 | State | per browser tab | per browser tab, nothing shared, deleted after the session |
 | Limits | none | 10 MB, 100 000 segments, 10 s per step |
-| Use for | your own workshop | a public helper site (Docker image ships with v1) |
+| Converter formats (CorelDRAW, EPS, WMF/EMF, DWG) | the programs on your computer, or a converter worker | only through a separate converter worker |
+| Use for | your own workshop | a public helper site (two Docker images ship with v1: the app and the converter worker) |
 
 The same code runs both; the core never touches the filesystem.
+
+**Why a separate converter worker.** Inkscape and Ghostscript are large, and they parse untrusted files in C and C++.
+They live in their own optional module, and online in their own container with no network and a time limit. That
+keeps the app small, lets `uv tool install slotfit` work with nothing else installed, and keeps a converter crash or
+exploit away from the app and from other visitors' files.
 
 ## 16. Quick recipes
 
@@ -331,9 +337,18 @@ The same code runs both; the core never touches the filesystem.
 | HPGL / PLT | built in | pens become layers |
 | LightBurn (`.lbrn`, `.lbrn2`) | built in | cut layers keep their colours; fill layers are engraving |
 | STEP, IGES | built in, optional extra `step` | each **flat body** becomes a part: outline, through holes, pockets with their depth; the body thickness is used as the sheet thickness; bodies that are not flat (chamfers, curves) are listed and skipped; pockets from the back go to a separate layer |
-| CorelDRAW (`.cdr`), WMF, EMF | through Inkscape | Inkscape must be installed; layer names are kept |
-| EPS, PS, old Illustrator | through Ghostscript, then read as PDF | Ghostscript must be installed |
+| CorelDRAW (`.cdr`), WMF, EMF | through Inkscape | Inkscape on your computer, or a converter worker; layer names are kept |
+| EPS, PS, old Illustrator | through Ghostscript, then read as PDF | Ghostscript on your computer, or a converter worker |
 | DWG | through LibreDWG's `dwg2dxf` | DWG is a closed format; saving as DXF in the drawing program works too |
 
 `slotfit formats` shows which of these work on your computer. Raster images (PNG, JPG) are refused: trace them to
 vectors first — and then use Drawing quality `rough`.
+
+The converter programs are optional: slotfit installs and runs without them. When they are used, they run sandboxed,
+in a temporary folder with a time limit and a clean environment. That happens either on your computer or in a
+converter worker (`slotfit convert-worker`, with its own Docker image), which a public instance or a computer without
+Inkscape reaches with `--convert-url`. Program paths are set with environment variables, never in a project file, so
+a project file that came with a download cannot run a program.
+
+OpenCASCADE reads a STEP or IGES file once, and the bodies it finds are cached. Changing the drawing quality, the
+tolerances or the thickness never re-reads the file, and opening it again skips the slow read.
