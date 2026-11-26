@@ -691,9 +691,9 @@ Feature
 `0.5 + 0.3 × (1 − |measure − design| / match_tolerance)` (design or design_gap per §5.2)
 `+ 0.15` walls parallel and square to the edge within 0.1° · `+ 0.10` a slot open on the outer contour or a finger
 edge with a regular pitch (±0.05 mm) · `+ 0.05` an existing relief at its corners · `+ 0.10` a shared position link ·
-`+ 0.20` a mate found · `− 0.30` a wall shorter than design / 2 · `− 0.20` a slot or mortise in a part whose bounding
-box is smaller than 3 × design in either direction (decorative cut-outs).
-So a square feature within tolerance starts at ≥ 0.65 (enabled) and a decorative or stubby one below 0.5 (off).
+`+ 0.20` a mate found; then × 0.4 when a wall is shorter than design / 2, or a slot or mortise lies in a part whose
+bounding box is smaller than 3 × design in either direction (decorative cut-outs).
+So a square feature within tolerance starts at ≥ 0.65 (enabled) and a decorative or stubby one at ≤ 0.4 (off).
 Template and manual features have confidence 1. Tests check which features are enabled, not exact scores.
 
 **Mates** are recorded only when the match is **unambiguous** (each of the two has exactly one candidate, the other),
@@ -1419,35 +1419,22 @@ has 20 000 segments, with kerf on. They check that:
   `sizes: outside`; keep_inside with `sizes: inside`), and compare with the template's own output at t₂: same set of
   segments within 1e-6 mm, same features by kind and count, same position links. Tray: walls and bottom exactly except
   the divider mortises; dividers, their mortises and cross-laps within |t₂ − t₁| (§4.6).
-- **Messiness fixtures.** The template outputs, corrupted on purpose: lines split and doubled, gaps up to 0.3 mm,
-  arcs polygonised, curves as splines, parts in blocks, mirrored inserts, inches, SVG at 72/90/96 dpi with nested
-  transforms, shared edges, pockets on colour layers. Each must repair to the clean design and detect the same
-  features.
-- **Hand-drawn fixtures.** Template outputs made to look drawn by hand, from a fixed seed: every line replaced by a
-  polyline whose points wander up to 0.1 mm (`rough`) or 0.4 mm (`hand_drawn`) from it, directions off by up to 1.5° /
-  4°, the whole part rotated by 17°, corners with overshoots and gaps up to 0.25 / 0.9 mm (inside `join_tolerance`),
-  and one outline traced as wobbly Béziers. With the matching quality each must repair to closed parts, detect the
-  same features, and after re-fitting have exactly straight, parallel slot walls; the geometry lies within 2 ×
-  `straighten_tolerance` of the clean template's. The hand-drawn offer (§4.2) appears for them and not for the clean
+- **Messiness.** The template outputs, corrupted on purpose: lines split and doubled, gaps up to 0.3 mm, arcs
+  polygonised, curves as splines, parts in blocks, mirrored inserts, inches, SVG at 72/90/96 dpi with nested
+  transforms, shared edges, pockets on colour layers. With `close_offered_gaps: true` and any unit offer accepted, each
+  repairs to the clean template's segments within 0.01 mm and detects the same features by kind and count.
+- **Hand-drawn.** Template outputs made to look drawn by hand, from a fixed seed: every line replaced by a polyline
+  whose points wander up to 0.1 mm (`rough`) or 0.4 mm (`hand_drawn`) from it, directions off by up to 1.5° / 4°, the
+  whole part rotated by 17°, corners with overshoots and gaps up to 0.25 / 0.9 mm (inside `join_tolerance`), and one
+  outline traced as wobbly Béziers. With the matching quality each repairs to closed parts within
+  2 × `straighten_tolerance` of the clean template's, detects the same features, and after re-fitting has slot walls
+  that are single lines, parallel within 1e-9°. The hand-drawn offer (§4.2) appears for them and not for the clean
   outputs.
-- **Formats.** Each template part set is written by test-side writers as DXF, SVG, PDF, HPGL and LightBurn and must
-  import to the same geometry (within 0.01 mm; HPGL within its 0.025 mm unit). STEP/IGES: the templates' parts are
-  extruded to bodies with OpenCASCADE (one with a pocket from the top, one with a pocket from the back, one chamfered,
-  i.e. not flat, inside an assembly with a placement) and must import as the same parts with the right thickness,
-  pockets and back pocket, and the chamfered body listed as skipped. A counting stub around the topology pass shows
-  it runs once per file. After opening, changing Drawing quality, `cluster_bandwidth`, `match_tolerance`, `flat_angle`,
-  `part_spacing`, the thickness or the machine settings runs no second pass. Re-opening the same bytes in the session
-  runs none, and neither does re-opening them locally after a restart (from the disk cache). A corrupted cache entry
-  is rebuilt without an error.
-- **Converters.** Tested with a stand-in program on `PATH` that writes a known SVG/PDF/DXF and records what it was
-  given. This covers the arguments, the timeout, the failure message, the `xvfb-run` wrapper and the sandbox: the clean
-  environment, the temporary `HOME`, the process tree ended on a timeout (no child left behind), and the folder
-  deleted. The worker runs the same stand-in behind `slotfit convert-worker` on a free port. Its tests cover a round
-  trip, every error answer, the token, the size limit, and a client result byte-identical to the local backend's.
-  With the programs installed, EPS, WMF and EMF fixtures exported from a template SVG by Inkscape (export needs no
-  display) must import to the same geometry, EPS through Ghostscript and WMF/EMF through Inkscape. A real CorelDRAW
-  file and a DWG file cannot be generated with open tools: `tests/fixtures/external/` runs any `.cdr`/`.dwg` placed
-  there with an expectation file, like the corpus.
+- **Samples.** Both samples repair with no offer and no hand-drawn notice to their template's segments within
+  0.001 mm, and detect design 3.0 with the template's features by kind and count, all enabled.
+- **Detection.** Every template output detects design t with every feature enabled. A `tab_box` whose mortises are
+  drawn 0.15 mm narrower gives `design` t and `design_gap` t − 0.15. A `finger_box` at 3 mm beside one at 6 mm gives
+  the groups `3 mm sheet` and `6 mm sheet`, each holding its own box's features. A 3 mm slot in a 7 × 20 mm part is off.
 - **Environment-dependent tests** are marked `needs_inkscape`, `needs_ghostscript`, `needs_step`, `needs_dwg2dxf` and
   skip **only** when that program or extra is missing — that is not weakening a test. The full CI job installs
   Inkscape, Xvfb, Ghostscript and the `step` extra, so they run there.
@@ -1458,22 +1445,28 @@ has 20 000 segments, with kerf on. They check that:
   - only the STEP topology pass imports OCP;
   - only `gui` and `forms` import NiceGUI.
 - **Performance.** The tests of §12.4.
-- **Reliefs.** Unit tests of the relief formulas against the numbers in §7.4 and CHOICES.md's table; a design with
-  dogbones for 6.35 mm, re-targeted for 6 mm with u = 0.2, has only the new reliefs; `auto` puts each style where §7.5
-  says.
-- **Blind and nuts.** A `tab_box` whose wall mortises are made blind shortens every mated bottom tab; an M3 `tab_box`
-  re-fitted keeps the screw length reaching the nut.
-- **Joints.** An `egg_crate` strip edited so that two of its slots are 0.3 mm apart is re-fitted 1 mm thicker, so the
-  web between the slots would flip. The failing slots and every mate of theirs keep their original geometry; the
-  error lists each joint; and `fit` exits 1. Switching off one feature of a mated pair leaves its mate unchanged, with
-  a warning. `mate: none` lets the other feature adjust alone. Every template feature has its mates, and the template
-  oracle never rolls a joint back.
+- **Reliefs and kerf.** The relief formulas give the numbers of §7.4 and CHOICES.md's table to 0.01 mm. A
+  `finger_box` with dogbones for a 6.35 mm cutter, re-targeted for 6 mm with u = 0.2, has only relief arcs of radius
+  3.05 mm. With `auto`, every relief of every template has the style and wall of §7.5's table. With kerf 0.15, every
+  outer contour equals the kerf-free one offset outward by 0.075 mm and every hole inward (within 1e-6 mm), arcs still
+  arcs.
+- **Checks.** Each E and W of §7.8 has a fixture that raises it; the template outputs with `process: none` raise none.
+- **Blind and nuts.** A `tab_box` whose wall mortises are made blind has every mated bottom tab `depth − 0.2` mm deep.
+  In an M3 `tab_box` re-fitted with either anchor, each nut cross-cut's centre stays `screw_length − 2` mm from its
+  wall's outer face.
+- **Joints.** An `egg_crate` export 23.3 mm long with one cell along L, overhang 10 and t = 3 (two slots 0.3 mm apart
+  on each strip along L) is re-opened, those slots are linked by hand (`mate`) to their crossing slots, and it is
+  re-fitted to 4 mm, so the web between them would flip. Those slots and their mates keep their original geometry, the
+  error lists each joint, and `fit` exits 1. Switching off one feature of a mated pair leaves its mate unchanged, with
+  a warning; `mate: none` lets the other adjust alone. Every template feature has its mates, and the template oracle
+  never rolls a joint back.
 - **Hostile files.** The fixtures are SVGs with a billion-laughs DTD, an external entity, `<image>`, `<use>` and CSS
   `url()` pointing at `http://` and `file://` URLs, `<script>`, `<foreignObject>`, an `on…` attribute and an `.svgz`
-  bomb, plus a LightBurn file with an entity bomb and a DXF with an external reference. Each is refused with its
-  message or imports with the references counted. Meanwhile a guard fails any socket connection, and any file open
-  outside the test's input, so a test shows that nothing is fetched. The viewer's SVG of these files contains no
-  script, event attribute or external reference.
+  bomb, plus a LightBurn file with an entity bomb and a DXF with an external reference. The billion-laughs and
+  external-entity SVGs and both bombs are refused with their messages; the others import, with each removal counted in
+  the summary. Meanwhile a guard fails any socket connection, and any file open outside the test's input, so a test
+  shows that nothing is fetched. The viewer's SVG of these files contains no script, event attribute or external
+  reference.
 - **Unit guess.** Fixtures: the messiness fixtures in inches and at 72/90/96 dpi (one offer each); a mm design declared
   as inches (offer ÷25.4); a 600 × 400 mm design with 1 mm slots (no inch offer, since at ×25.4 it would be 15 m
   wide); a design whose thickness is between 3 mm and 1/8″ (no offer; both stock sizes named); and a STEP file
@@ -1484,9 +1477,17 @@ has 20 000 segments, with kerf on. They check that:
   (`<name>.expect.yaml`: parts, features per kind, design thickness). The repository ships copies of the two samples
   there as the first entries; real downloaded designs are added later by their owners — no code change needed.
 - Golden output files for DXF and SVG of each template (byte-identical), rewritten with `SLOTFIT_UPDATE_GOLDEN=1`.
-- GUI: page tests with NiceGUI's `User` test fixture (open a sample, change thickness, see the list change, tag a
-  feature, the standard flow in ≤ 5 interactions, export); one Playwright test of the viewer's hover/click (in the
-  optional browser group); the online mode's limits and session isolation.
+- **Project files.** A saved project loads back equal to the model. Feature overrides, manual tags and corner
+  overrides apply by key after the design is moved by (100, 50) mm; a key that no longer matches is reported; another
+  `source.sha256` warns; a file without `slotfit: 1` exits 2.
+- **GUI.** Page tests with NiceGUI's `User` fixture: after opening the box sample and setting thickness 4, every finger
+  edge in the Features list reads 3.00 → 4.00; tagging a feature adds it to the list; the standard flow takes ≤ 5
+  interactions and writes the same files as CLI `fit`; every repair, skipped feature, position link and problem of the
+  messiness fixtures appears in the lists and the report. One Playwright test (optional browser group): hovering a
+  feature shows its tooltip, clicking it selects its row.
+- **Online.** An upload over `--max-upload` and a design over 100 000 segments are refused with a message; two sessions
+  never see each other's files or results; a session's files are gone after `--session-ttl`; a stage over
+  `--job-timeout` is stopped and reported; `/health` answers `ok`.
 - CI on every push runs two jobs:
   - **core**: Python 3.13 and 3.14 with no extras and no external programs, as a standard user installs it. It runs
     ruff, ruff format, strict mypy and every test; the environment-dependent tests skip.
