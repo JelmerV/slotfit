@@ -1505,57 +1505,56 @@ has 20 000 segments, with kerf on. They check that:
 ## 15. Milestones
 
 Build in this order; tests, ruff and mypy green after each; commit after each with the milestone in the message; tick
-it in `docs/PROGRESS.md`. The CLI works from milestone 8.
+it in `docs/PROGRESS.md`. Each milestone is done when the §13 tests named after it pass; a test whose subject comes
+later (detection on the messiness fixtures, say) gains those assertions at that later milestone.
 
-1. Repo skeleton: `pyproject.toml`, uv lock, CI (the core and full jobs, §13), LICENSE, README stub,
-   `docs/ARCHITECTURE.md`, `DECISIONS.md`, `PROGRESS.md`; `settings` models (§11.4) with YAML round-trip tests; the
-   `forms` package with its tests.
-2. `geom` (lines, arcs, bulges, intersections, offsets); `font`; the four templates (§4.6) with SVG/DXF export of a
-   plain drawing; `tests/make_samples.py` and the samples.
-3. DXF import (all entity types, blocks, units, depth layers), `RawDrawing`.
-4. Repair steps with the quality presets, straightening, dominant directions and corner joining; part building; the
-   messiness and hand-drawn fixtures; the hand-drawn offer.
-5. SVG import with its cleaning (§4.1.2), units, and the unit guess with its thickness and size tests (§4.1.8); the
-   hostile-file and unit-guess fixtures.
-6. More formats: PDF/AI, HPGL, LightBurn, STEP/IGES flat bodies (extra `step`) with the topology pass and its cache
-   (§4.1.6); the `convert` module with the sandboxed local backend (§4.1.7) for Inkscape (CorelDRAW, WMF/EMF),
-   Ghostscript (EPS/PS, old AI) and `dwg2dxf` (DWG); the import-boundary test; `slotfit formats`; the format fixtures.
-7. Detection: measures, clustering, groups, the seven detectors, position links, confidence, mates, ids and keys.
-8. Adjustment (§6.8) with wall squaring, position links and joint rollback, passing the template oracle and the joint
-   tests; layer templates;
-   `slotfit inspect`, `fit`, `new`.
-9. Corner styles with allowance and matchers, `auto` placement, kerf, checks, report, compare SVG; the part chunks,
-   the spatial indexes and the performance tests (§12.4).
-10. Blind housings and captive nuts.
-11. Project files with overrides, tags and keys; `--project`.
-12. GUI: layout, viewer, forms, live preview, tag mode, templates, export dialog, samples, the standard-flow test.
-13. Online mode (the session `Files`, limits, session cleanup, `/health`); the converter worker (`slotfit
-    convert-worker`, `--convert-url`); `Dockerfile`, `Dockerfile.convert` and `compose.yaml`; the proxy presets in
-    `deploy/`; coupon, per-part exporter.
-14. Finish: README (what it is, install with `uv` and nothing else, the optional converter programs or worker for
-    CorelDRAW, EPS, WMF/EMF and DWG, quickstart for GUI and CLI, screenshots of the page with a sample
-    made with Playwright, the safety and privacy notes, how to add corpus files), `CHANGELOG.md`, version 0.1.0 in
-    `pyproject.toml`, a git tag `v0.1.0`. Nothing is published to a package index.
+1. Skeleton: `pyproject.toml`, uv lock, CI (§13), LICENSE, README stub, `docs/ARCHITECTURE.md`, `DECISIONS.md`,
+   `PROGRESS.md`; the `settings` models (§11.4) and `forms`. — Every model round-trips through YAML with its short
+   forms, an unknown key fails as `file: field: message`; the `forms` tests.
+2. `geom`, `font`, the four templates (§4.6) with DXF/SVG export of a plain drawing; `tests/make_samples.py` and the
+   samples. — Unit tests of `geom` and of each construction rule of §4.6; template golden files.
+3. DXF import, layer rules, depth layers, `RawDrawing`. — Formats (DXF).
+4. Repair with the quality presets and the hand-drawn offer; part building. — Messiness and Hand-drawn (repair only).
+5. SVG import with its cleaning. — Formats (SVG), Hostile files.
+6. PDF/AI, HPGL, LightBurn, STEP/IGES with the topology pass and its cache; the `convert` module with the local
+   backend; `slotfit formats`. — Formats, Converters (local), Import boundary.
+7. Detection: measures, clustering, groups, the seven detectors, position links, confidence, mates, ids and keys; the
+   unit guess. — Detection, Unit guess, Samples; detection in Messiness and Hand-drawn.
+8. Adjustment (§6.8) with wall squaring, position links, joint rollback and feature overrides by key; exporters with
+   layer templates and per-part files; report and compare SVG; `slotfit inspect`, `fit`, `new`. — Template oracle,
+   Joints, CLI (those commands).
+9. Corner styles, matchers and `auto`; kerf; checks; the part chunks and spatial indexes. — Reliefs and kerf, Checks,
+   Performance.
+10. Blind housings, captive nuts, `slotfit coupon`. — Blind and nuts, coupon golden files.
+11. Project files: save and load, `--project`, manual tags, corner overrides. — Project files.
+12. GUI. — GUI.
+13. Online mode; the converter worker; `Dockerfile`, `Dockerfile.convert`, `compose.yaml`; the proxy presets in
+    `deploy/`. — Online, Converters (worker), and the Docker points of §16.
+14. Finish: README (what it is, install with `uv` and nothing else, the optional converter programs or worker,
+    quickstart for GUI and CLI, screenshots of a sample made with Playwright, the safety and privacy notes, how to add
+    corpus files), `CHANGELOG.md`, version 0.1.0 in `pyproject.toml`, a git tag `v0.1.0`. Nothing is published to a
+    package index.
 
 **Later (keep the code ready, do not build):** dovetails and angled fingers, crush ribs, whole-assembly mating,
 automatic through-to-blind conversion of a whole design, more templates only by the rule of §1.3, a desktop package.
 
 ## 16. Definition of done (v1)
 
-- All milestones ticked in `docs/PROGRESS.md`; CI green in both jobs (ruff, ruff format, strict mypy, tests), the
-  core job with no extras and no external programs.
-- The two samples and every template open, repair, detect and re-target correctly from the GUI and the CLI, with
-  byte-identical output between the two; the corpus test passes on what is in `tests/corpus/`.
-- Every format of §4.1 imports its fixtures. Converter formats do so where the program is installed, both locally and
-  through the worker; the converter image has the programs, and DWG where the distribution provides `dwg2dxf`. The
-  hand-drawn fixtures straighten and re-fit.
-- The standard GUI flow takes ≤ 5 interactions (test).
-- Every repair, skipped feature, position link and problem is visible in the GUI and the report.
-- The online mode passes its limit and isolation tests. Both Docker images build, and `compose.yaml` runs them with a
-  converter format (EPS) imported through the worker. If Docker is not available in the build environment, the files
-  are written and the README says they were not built there.
-- Both proxy presets in `deploy/` start with three app instances and the converter worker, and `nginx -t` accepts
-  `nginx.conf`. Through each preset, the standard GUI flow passes ten times in a row in Playwright.
+- All milestones ticked in `docs/PROGRESS.md`. Both CI jobs' commands pass in the build environment (ruff, ruff
+  format, strict mypy, tests; the core job with no extras and no external programs); the GitHub Actions run is checked
+  after the push where the session can read it.
+- The two samples and every template pass the Samples and Template oracle tests, and GUI export and CLI `fit` give
+  byte-identical output; the corpus test passes on what is in `tests/corpus/`.
+- Every format of §4.1 imports its fixtures; converter formats where the program is installed, locally and through
+  the worker. The hand-drawn fixtures straighten and re-fit.
+- The standard GUI flow takes ≤ 5 interactions, and every repair, skipped feature, position link and problem of the
+  messiness fixtures appears in the report and the GUI's lists (tests).
+- The online mode passes its limit and isolation tests.
+- Docker: both images build (the converter image with Inkscape, Xvfb and Ghostscript, and `dwg2dxf` where the
+  distribution has it); `compose.yaml` imports an EPS file through the worker; each preset in `deploy/` starts three
+  app instances and the worker, with a self-signed certificate in place of ACME, and the standard GUI flow passes ten
+  times in a row through it in Playwright. `nginx -t` accepts `nginx.conf`. Where the build environment has no
+  Docker, the files are written, `nginx -t` still runs, and the README and the final report say what was not run.
 - The performance targets of §12.4 hold at 5 000 and 50 000 segments.
 - The quality bar of §13 holds.
 
