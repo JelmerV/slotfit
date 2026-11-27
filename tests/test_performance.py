@@ -3,6 +3,7 @@ their input changed. — Performance."""
 
 from __future__ import annotations
 
+import gc
 import statistics
 import time
 from collections import Counter
@@ -30,6 +31,7 @@ def _laser(a: Analysis, target: float) -> Project:
 
 @pytest.fixture(scope="module")
 def designs() -> Iterator[dict[int, tuple[bytes, int]]]:
+    pipeline._CHUNKS.clear()  # what earlier tests left in the process-wide chunk cache is not this design's work
     out = {}
     for size in BUDGETS:
         d = design(size, BIG_OUTLINE[size])
@@ -43,6 +45,7 @@ def test_open_apply_and_render_stay_within_budget_and_grow_linearly(designs: dic
     applies: dict[int, float] = {}
     for size, (data, count) in designs.items():
         open_budget, apply_budget = BUDGETS[size]
+        gc.collect()  # the timings measure slotfit, not a collection of garbage other tests left behind
         t0 = time.perf_counter()
         a = analyse(data, "perf.dxf", Project())
         opened = time.perf_counter() - t0
@@ -50,6 +53,7 @@ def test_open_apply_and_render_stay_within_budget_and_grow_linearly(designs: dic
         assert opened < MARGIN * open_budget, f"{count} segments opened in {opened:.2f} s"
         runs = []
         for target in (4.0, 4.1, 4.2):  # a thickness change: every chunk runs again
+            gc.collect()
             t0 = time.perf_counter()
             r = apply(a, _laser(a, target))
             applied = time.perf_counter() - t0

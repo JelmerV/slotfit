@@ -90,6 +90,7 @@ class Page:
             config.on_session(self.session)
         self.busy_count = 0
         self.ended = False
+        self.shown_source: tuple[str, str, str] = ("", "", "")
         self.timers: dict[str, ui.timer] = {}
         self.feature_panel: SettingsPanel | None = None
         self.build()
@@ -407,6 +408,10 @@ class Page:
             self.viewer.show(s.svg(), s.tooltips(), s.mates(), list(s.tag_edges))
         else:
             self.viewer.show("", {}, {}, [])
+        source = (s.name, s.template, s.project.source.sha256)
+        if source != self.shown_source and s.result is not None:
+            self.shown_source = source
+            self.viewer.fit()  # another design: show all of it
         self.features_table.rows = s.feature_rows()
         self.problems_table.rows = s.problem_rows()
         self.repairs_table.rows = s.repair_rows()

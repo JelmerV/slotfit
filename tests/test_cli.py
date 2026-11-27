@@ -175,5 +175,6 @@ def test_bare_slotfit_and_a_file_open_the_gui(monkeypatch: pytest.MonkeyPatch, t
     design.write_text("<svg/>")
     assert main([str(design), "--no-browser", "--port", "9000"]) == 0
     assert main(["gui", str(design)]) == 0
-    assert calls == [("", 8080, True), (str(design), 9000, False), (str(design), 8080, True)]
+    assert main(["--no-browser", "--port", "9001"]) == 0
+    assert calls == [("", 8080, True), (str(design), 9000, False), (str(design), 8080, True), ("", 9001, False)]
     assert main(["gui", str(tmp_path / "missing.svg")]) == 2

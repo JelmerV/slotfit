@@ -1,6 +1,6 @@
 [project]
 name = "slotfit"
-version = "0.0.1"
+version = "0.1.0"
 description = "Re-fit downloaded flat-pack designs (DXF, SVG, PDF, STEP, ...) to the sheet you actually have."
 readme = "README.md"
 license = "MIT"

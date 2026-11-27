@@ -426,8 +426,8 @@ COMMANDS = ("gui", "serve", "formats", "inspect", "fit", "new", "coupon")
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     argv = list(sys.argv[1:] if argv is None else argv)
-    if not argv or (argv[0] not in COMMANDS and not argv[0].startswith("-")):
-        argv = ["gui", *argv]  # `slotfit` and `slotfit FILE` open the page
+    if not argv or (argv[0] not in COMMANDS and argv[0] not in ("-h", "--help", "--version")):
+        argv = ["gui", *argv]  # `slotfit`, `slotfit FILE` and `slotfit --no-browser …` open the page
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:  # argparse exits 2 on bad usage, 0 on --help/--version

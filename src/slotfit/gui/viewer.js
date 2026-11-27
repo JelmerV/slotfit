@@ -19,7 +19,7 @@ export default {
     focus: Array,
   },
   data() {
-    return { view: null, base: null, tip: "", tipX: 0, tipY: 0, width: 0, hovered: "", pointers: {}, drag: null, moved: 0, downId: "" };
+    return { view: null, base: null, tip: "", tipX: 0, tipY: 0, width: 0, hovered: "", pointers: {}, drag: null, moved: 0, downId: "", focusToken: 0 };
   },
   computed: {
     tipStyle() {
@@ -38,14 +38,21 @@ export default {
   },
   watch: {
     fit_token() {
-      this.view = null;
-      this.apply();
+      // after the DOM has the new drawing (a new design arrives in the same update)
+      this.$nextTick(() => {
+        this.view = null;
+        this.apply();
+      });
     },
     focus(box) {
-      if (!box || box.length < 4) return;
-      const pad = Math.max(box[2], box[3]) * 0.6 + 5;
-      this.view = { x: box[0] - pad, y: box[1] - pad, w: box[2] + 2 * pad, h: box[3] + 2 * pad };
-      this.apply();
+      // every update sends the array again: zoom only for a new request (its token, the fifth number)
+      if (!box || box.length < 5 || box[4] === this.focusToken) return;
+      this.focusToken = box[4];
+      this.$nextTick(() => {
+        const pad = Math.max(box[2], box[3]) * 0.6 + 5;
+        this.view = { x: box[0] - pad, y: box[1] - pad, w: box[2] + 2 * pad, h: box[3] + 2 * pad };
+        this.apply();
+      });
     },
   },
   methods: {

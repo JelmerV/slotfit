@@ -27,25 +27,19 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 11. Project files: save and load, `--project`, manual tags, corner overrides
 - [x] 12. GUI
 - [x] 13. Online mode; Dockerfile
-- [ ] 14. Finish: README, CHANGELOG, version 0.1.0, tag v0.1.0
+- [x] 14. Finish: README, CHANGELOG, version 0.1.0, tag v0.1.0
 
 ## Next
 
-Milestone 14 (finish): README replacing the stub (what it is, install with `uv` only, the optional converter
-programs, deployment incl. the one-instance paragraph and Docker, quickstart GUI and CLI, Playwright screenshots of a
-sample, safety and privacy notes, how to add corpus files), `CHANGELOG.md`, version 0.1.0 in `pyproject.toml` (and
-`slotfit.__version__`), git tag `v0.1.0`, screenshots in `docs/img/screenshots/`. Then the final verification of
-PROMPT.md: every CLI command of §2.1 on both samples and each template with exit codes and a byte-identical second
-run; the GUI standard flow in Playwright with screenshots looked at; a CI-core-like run (fresh venv without the step
-extra, Inkscape/Ghostscript/dwg2dxf hidden from PATH); §16 point by point; the final report.
+All fourteen milestones are done (v0.1.0, tag `v0.1.0`). What remains open is listed in the final report and in
+DECISIONS [M13]: the full Docker image could not be built in the build environment (deb.debian.org blocked by its
+network policy; a variant without the system-library step was built and passed the standard flow).
 
-Docker status: see DECISIONS [M13] (deb.debian.org blocked here: full image not built; a variant without the apt step
-passed the standard flow). To retry: `nohup dockerd &`, then `docker build --network host --secret
-id=ca,src=/root/.ccr/ca-bundle.crt --build-arg HTTPS_PROXY=$HTTPS_PROXY --build-arg
-BASE=mirror.gcr.io/library/python:3.14-slim -t slotfit .`
-
-Where things are (M13): `host.py` (HostSettings), `gui/server.py` (serve, /health, public config), `Dockerfile`,
-`.dockerignore`; tests `test_online.py`.
+Verification done at the end (see the final report): every CLI command of §2.1 on both samples and every template
+with exit codes and byte-identical second runs (158 checks); the GUI standard flow in Playwright with screenshots;
+the CI core job's commands in fresh 3.13 and 3.14 environments without extras and with Inkscape, Ghostscript and
+dwg2dxf hidden from PATH (444 passed, 8 skipped for the missing programs, extra and browser group); the full
+environment (452 passed, none skipped).
 
 ## Half-finished
 
