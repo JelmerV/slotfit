@@ -13,7 +13,7 @@ from slotfit.adjust.regen import ContourMoves, RegenFailure, regenerate
 from slotfit.adjust.squaring import square_walls
 from slotfit.geom import Contour
 from slotfit.model import DEPTH_KINDS, WIDTH_KINDS, Drawing, Feature, Part, Problem, RepairRecord
-from slotfit.settings import FeatureOverride, Group, Project, fmt_g
+from slotfit.settings import FeatureOverride, Group, Project, Screw, fmt_g
 
 MAX_ROUNDS = 64
 
@@ -31,7 +31,7 @@ class ChunkOut(Protocol):
     def part(self) -> Part: ...
 
 
-ChunkRunner = Callable[[Part, dict[int, ContourMoves], list[Feature]], ChunkOut]
+ChunkRunner = Callable[[Part, dict[int, ContourMoves], list[Feature], dict[str, float]], ChunkOut]
 
 
 @dataclass
@@ -74,6 +74,37 @@ class Adjusted:
     after: dict[str, After] = field(default_factory=dict)
     moves: dict[tuple[str, int], ContourMoves] = field(default_factory=dict)
     chunks: dict[str, ChunkOut] = field(default_factory=dict)  # part label -> its chunk's output
+    blind: dict[str, float] = field(default_factory=dict)  # blind housings made (§6.6): feature id -> depth
+    tab_depths: dict[str, float] = field(default_factory=dict)  # tabs shortened for blind housings: id -> depth
+
+
+def own_group(project: Project, groups: list[Group], label: str) -> Group | None:
+    """The group of a part's own sheet: `parts[].sheet`, else the first group."""
+    sheet = next((ps.sheet for ps in project.parts if ps.part == label), "")
+    if sheet:
+        named = next((g for g in groups if g.name == sheet), None)
+        if named is not None:
+            return named
+    return groups[0] if groups else None
+
+
+def blind_depths(
+    feats: list[Feature], overrides: dict[str, FeatureOverride], groups: list[Group], project: Project
+) -> dict[str, float]:
+    """The mortises and slots made blind (§6.6, router only): feature id -> depth (0 = half the own sheet's target)."""
+    if project.machine.process != "router":
+        return {}
+    out: dict[str, float] = {}
+    for f in feats:
+        ov = overrides.get(f.key)
+        if ov is None or not ov.blind or f.kind not in ("mortise", "slot") or not f.enabled or f.status != "ok":
+            continue
+        g = own_group(project, groups, f.part)
+        target = g.target_or_design() if g is not None else 0.0
+        depth = ov.depth if ov.depth > 0 else target / 2
+        if depth > 0:
+            out[f.id] = depth
+    return out
 
 
 def effective_groups(groups: list[Group], project: Project) -> list[Group]:
@@ -194,11 +225,50 @@ def adjust(
     joint = joints(feats)
     by_id = {f.id: f for f in feats}
 
+    blind = blind_depths(feats, overrides, groups, project)
+    tab_depths: dict[str, float] = {}
+    for f in feats:
+        if f.kind == "tab":
+            depths = [blind[m] for m in f.mates if m in blind]
+            if depths:
+                tab_depths[f.id] = min(depths) - project.machine.bottom_clearance
+    new_screw: dict[str, tuple[Screw, Screw]] = {}  # captive nut id -> (old, new) screw size
+    hole_radius: dict[str, float] = {}
+    for f in feats:
+        ov = overrides.get(f.key)
+        if f.kind != "captive_nut" or ov is None or ov.screw in ("auto", "", f.measured.screw):
+            continue
+        old, new = project.screw(f.measured.screw), project.screw(ov.screw)
+        if old is None or new is None:
+            problems.append(
+                Problem(
+                    severity="warning",
+                    code="screw_unknown",
+                    message=f"{f.id}: screw size {ov.screw} is not in the hardware table; the nut is kept as drawn",
+                    part=f.part,
+                    feature=f.id,
+                )
+            )
+            continue
+        new_screw[f.id] = (old, new)
+        if f.hole:
+            hole_radius[f.hole] = new.clearance / 2
+
     def settings(f: Feature) -> Settings | None:
         g = by_group.get(f.group)
         if g is None:
             return None
-        return Settings(group=g, process=project.machine.process, machine=project.machine, override=overrides.get(f.key))
+        screws = new_screw.get(f.id)
+        return Settings(
+            group=g,
+            process=project.machine.process,
+            machine=project.machine,
+            override=overrides.get(f.key),
+            tab_depth=tab_depths.get(f.id),
+            hole_radius=hole_radius.get(f.id),
+            screw=screws[1] if screws else None,
+            old_screw=screws[0] if screws else None,
+        )
 
     skipped: set[str] = set()
     for f in feats:
@@ -214,12 +284,13 @@ def adjust(
     for f in feats:
         by_part[f.part].append(f)
 
-    def default_chunk(part: Part, pm: dict[int, ContourMoves], _feats: list[Feature]) -> ChunkOut:
+    def default_chunk(part: Part, pm: dict[int, ContourMoves], _feats: list[Feature], _blind: dict[str, float]) -> ChunkOut:
         return Regenerated(regenerate_part(part, pm, tol.min_segment))
 
     runner = run_chunk or default_chunk
     for _ in range(MAX_ROUNDS):
         active = [f for f in feats if f.id not in skipped and f.id not in withdrawn]
+        active_ids = {f.id for f in active}
         table = Table()
         for f in feats:
             if f.id in withdrawn:
@@ -256,8 +327,10 @@ def adjust(
                 if not part.valid:
                     result_parts[part.label] = part
                     continue
+                own = by_part.get(part.label, [])
+                active_blind = {f.id: blind[f.id] for f in own if f.id in blind and f.id in active_ids}
                 try:
-                    out = runner(part, per_part.get(part.label, {}), by_part.get(part.label, []))
+                    out = runner(part, per_part.get(part.label, {}), own, active_blind)
                 except ChunkFailure as exc:
                     for ci, segs, reason in exc.failures:
                         for fid in _blame(table, part.label, ci, segs, feats):
@@ -290,7 +363,7 @@ def adjust(
         elif s is not None and f.kind in WIDTH_KINDS:
             after[f.id] = After(s.target + s.clearance(), "adjusted")
         elif s is not None and f.kind in DEPTH_KINDS:
-            after[f.id] = After(s.target + s.group.depth_offset, "adjusted")
+            after[f.id] = After(tab_depths.get(f.id, s.target + s.group.depth_offset), "adjusted")
         else:
             after[f.id] = After(f.measured.value, "adjusted")
     problems += _joint_problems(feats, joint, withdrawn, skipped, user_off, by_group)
@@ -313,6 +386,8 @@ def adjust(
         after=after,
         moves=moves,
         chunks=chunks,
+        blind={fid: d for fid, d in blind.items() if fid not in withdrawn and fid not in skipped},
+        tab_depths={fid: d for fid, d in tab_depths.items() if fid not in withdrawn and fid not in skipped},
     )
 
 
@@ -326,6 +401,8 @@ def _contour_moves(table: Table) -> dict[tuple[str, int], ContourMoves]:
             m.trans[k] = r.trans
         else:
             m.disp[k] = r.disp
+        if r.radius is not None:
+            m.radius[k] = r.radius
     return dict(out)
 
 

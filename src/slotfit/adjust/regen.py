@@ -22,12 +22,14 @@ class ContourMoves:
     disp: dict[int, float] = field(default_factory=dict)  # line index -> displacement along its left normal [mm]
     trans: dict[int, Pt] = field(default_factory=dict)  # rigid members (arcs, lead-ins) -> translation vector
     rebuild: dict[int, float] = field(default_factory=dict)  # round ends -> extra shift along the walls' direction
+    radius: dict[int, float] = field(default_factory=dict)  # arcs of a re-cut round hole -> new radius
 
     def empty(self) -> bool:
         return (
             not any(abs(v) > 0 for v in self.disp.values())
             and not any(v != (0.0, 0.0) for v in self.trans.values())
             and not self.rebuild
+            and not self.radius
         )
 
 
@@ -56,7 +58,14 @@ def regenerate(c: Contour, m: ContourMoves, min_segment: float) -> Contour:
     n = len(c.segs)
     segs = c.segs
     vec = [_vector(c, k, m) for k in range(n)]
-    moved = [vec[k] != (0.0, 0.0) or k in m.rebuild for k in range(n)]
+    moved = [vec[k] != (0.0, 0.0) or k in m.rebuild or k in m.radius for k in range(n)]
+    scaled: dict[int, Arc] = {}
+    for k, r in m.radius.items():
+        arc = segs[k]
+        if isinstance(arc, Arc) and arc.radius > 0:
+            f = r / arc.radius
+            centre = add(arc.c, vec[k])
+            scaled[k] = Arc(add(centre, mul(sub(arc.a, arc.c), f)), add(centre, mul(sub(arc.b, arc.c), f)), centre, arc.ccw)
     # new infinite lines (point, direction) for lines
     lines: dict[int, tuple[Pt, Pt]] = {}
     for k, s in enumerate(segs):
@@ -75,6 +84,13 @@ def regenerate(c: Contour, m: ContourMoves, min_segment: float) -> Contour:
             verts[k] = rebuilt[k].b
         elif k1 in rebuilt:
             verts[k] = rebuilt[k1].a
+        elif k in scaled or k1 in scaled:
+            ends = [x for x in ((scaled[k].b if k in scaled else None), (scaled[k1].a if k1 in scaled else None)) if x]
+            if len(ends) == 2 and not _same(ends[0], ends[1]):
+                raise RegenFailure([k, k1], "a re-cut arc no longer meets its neighbour")
+            if k not in scaled or k1 not in scaled:
+                raise RegenFailure([k, k1], "only whole circles can be re-cut")
+            verts[k] = ends[0]
         elif isinstance(a, Line) and isinstance(b, Line):
             (p, d), (q, e) = lines[k], lines[k1]
             if abs(cross(d, e)) <= PARALLEL_EPS:
@@ -99,6 +115,8 @@ def regenerate(c: Contour, m: ContourMoves, min_segment: float) -> Contour:
         start, end = verts[k - 1], verts[k]
         if k in rebuilt:
             out.append(rebuilt[k])
+        elif k in scaled:
+            out.append(scaled[k])
         elif isinstance(s, Line):
             if not (moved[k] or moved[k - 1] or moved[(k + 1) % n]):
                 out.append(s)

@@ -29,6 +29,7 @@ HOLE_LINK_K = 1.5
 NUT_SETBACK = 2.0  # [mm] nut centre = screw_length − t − 2 from the body edge
 # bottom edge -> (wall, wall bottom-edge tag); the bottom panel's x is the box X, its y the box Y
 BOTTOM_EDGES = {"bottom": "front", "top": "back", "left": "left", "right": "right"}
+INWARD: dict[str, tuple[float, float]] = {"bottom": (0.0, 1.0), "top": (0.0, -1.0), "left": (1.0, 0.0), "right": (-1.0, 0.0)}
 
 
 def tab_layout(body: float, mid: float, tw: float, count: int, pitch: float) -> list[float]:
@@ -131,12 +132,18 @@ class TabBox:
                         kind="captive_nut",
                         part="bottom",
                         contour=0,
-                        roles={"walls": [f"{name}:wall"], "nut": [f"{name}:nut"], "bottom": [f"{name}:end"]},
+                        roles={
+                            "walls": [f"{name}:wall"],
+                            "nut": [f"{name}:nut"],
+                            "bottom": [f"{name}:end"],
+                            "mouth": [f"{name}:mouth"],
+                        },
                         measured=screw_length,
                         length=screw_length - t - NUT_SETBACK,
                         screw=screw,
                         mates=[hole_name],
                         hole=hole_name,
+                        direction=INWARD[edge],
                     )
                 )
                 features.append(
@@ -214,13 +221,14 @@ def splice_tslot(
         u = (d[0] * rel[0] + d[1] * rel[1]) / length_sq
         if abs(cross) / math.sqrt(length_sq) < 1e-9 and 0 < u < 1:
             tag = contour.tags[i]
+            mouth = frozenset({*tag, f"{name}:mouth"})  # the edge pieces beside the slot: the nut's mouth
             new: list[Segment] = [Line(seg.a, p(-hw, 0))]
-            new_tags = [tag]
+            new_tags = [mouth]
             for a, b, role in path:
                 new.append(Line(a, b))
                 new_tags.append(frozenset({f"{name}:{role}"}))
             new.append(Line(p(hw, 0), seg.b))
-            new_tags.append(tag)
+            new_tags.append(mouth)
             segs = contour.segs[:i] + new + contour.segs[i + 1 :]
             tags = contour.tags[:i] + new_tags + contour.tags[i + 1 :]
             return Contour(segs, tags=tags)

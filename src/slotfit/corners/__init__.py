@@ -165,6 +165,9 @@ def plan_part(
     fillets_on_features: list[str] = []
     for ci, c in enumerate(part.contours):
         n = len(c.segs)
+        # keys from the designed contour; one that a blind slot changed (or added) keys by what is there now
+        same = ci < len(keyed.contours) and len(keyed.contours[ci].segs) == n
+        designed_c = keyed.contours[ci] if same else c
         if cs.relief_on == "all_inside_corners" or overrides:
             candidates = concave_corners(c)
         else:
@@ -174,7 +177,7 @@ def plan_part(
                 continue
             owner = owners.get((ci, k))
             rem = remembered.get((ci, k))
-            key = corner_key(box, keyed.contours[ci].segs[k].b)
+            key = corner_key(box, designed_c.segs[k].b)
             mode = overrides.get(key, "")
             fid = owner.id if owner is not None else ""
             if mode == "none":

@@ -66,6 +66,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="any template field (repeatable)")
     p.add_argument("--format", choices=["svg", "dxf"])
     p.add_argument("-o", "--output", required=True)
+
+    p = sub.add_parser("coupon", help="write a test coupon: a comb of slot widths, a test strip, router mortises")
+    p.add_argument("--thickness", type=float, required=True, help="sheet thickness [mm]")
+    p.add_argument("--process", choices=["laser", "router", "none"])
+    p.add_argument("--tool", type=float)
+    p.add_argument("--corners", choices=["auto", "dogbone", "tbone", "none"])
+    p.add_argument("--material", choices=["wood", "acrylic", "metal", "other"])
+    p.add_argument("--format", choices=["svg", "dxf"])
+    p.add_argument("-o", "--output", required=True)
     return parser
 
 
@@ -336,13 +345,43 @@ def cmd_new(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_coupon(args: argparse.Namespace) -> int:
+    from slotfit.coupon import coupon
+    from slotfit.exporters import resolve_preset, write
+    from slotfit.settings import ExportSettings, Machine
+
+    if args.thickness <= 0:
+        raise UsageError("--thickness: must be greater than 0")
+    m: dict[str, object] = {}
+    for key, value in (("process", args.process), ("tool_diameter", args.tool), ("corners", args.corners)):
+        if value is not None:
+            m[key] = value
+    if args.material:
+        m["material"] = args.material
+    try:
+        machine = Machine.model_validate(m)
+    except ValidationError as exc:
+        raise _settings_error("machine", exc) from exc
+    out = Path(args.output)
+    fmt = args.format or (out.suffix.lower().lstrip(".") if out.suffix.lower() in (".svg", ".dxf") else "svg")
+    drawing, problems = coupon(args.thickness, machine)
+    data = write(drawing, fmt, resolve_preset(ExportSettings(), machine.process))
+    if out.parent and not out.parent.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
+    for problem in problems:
+        _out(f"{problem.severity}: {problem.message}")
+    _out(f"coupon for {args.thickness:g} mm ({machine.process}): {len(drawing.parts)} parts; wrote {out}")
+    return EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:  # argparse exits 2 on bad usage, 0 on --help/--version
         return int(exc.code or 0)
-    commands = {"formats": cmd_formats, "inspect": cmd_inspect, "fit": cmd_fit, "new": cmd_new}
+    commands = {"formats": cmd_formats, "inspect": cmd_inspect, "fit": cmd_fit, "new": cmd_new, "coupon": cmd_coupon}
     try:
         if args.command in commands:
             return commands[args.command](args)

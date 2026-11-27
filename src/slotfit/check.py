@@ -371,8 +371,11 @@ def counts(drawing: Drawing) -> tuple[int, int, int, int]:
     return len(drawing.parts), holes, pockets, len(drawing.loose)
 
 
-def count_check(before: Drawing, after: Drawing) -> list[Problem]:
-    a, b = counts(before), counts(after)
+def count_check(before: Drawing, after: Drawing, change: tuple[int, int, int, int] = (0, 0, 0, 0)) -> list[Problem]:
+    """E: other numbers of parts, holes, pockets and loose chains than the input's (plus the intended ``change``: blind
+    housings turn holes into pockets)."""
+    a = tuple(x + d for x, d in zip(counts(before), change, strict=True))
+    b = counts(after)
     if a == b:
         return []
     names = ("parts", "holes", "pockets", "loose chains")

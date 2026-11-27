@@ -41,7 +41,11 @@ def path_data(segs: list[Segment], closed: bool, f: Frame) -> str:
     if not segs:
         return ""
     parts = [f"M {f.pt(segs[0].a)}"]
+    last = segs[0].a
     for s in segs:
+        if abs(s.a[0] - last[0]) > 1e-9 or abs(s.a[1] - last[1]) > 1e-9:  # a gap: a new subpath (engraved strokes)
+            parts.append(f"M {f.pt(s.a)}")
+        last = s.b
         if isinstance(s, Arc):
             r = num(s.radius)
             large = 1 if abs(s.sweep) > LARGE_ARC + 1e-12 else 0

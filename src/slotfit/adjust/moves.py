@@ -8,7 +8,7 @@ from slotfit.adjust.regen import left_normal
 from slotfit.detect.shape import Ring, signed_offset
 from slotfit.geom import Arc, Contour, Line, Pt, dot, mul, sub, unit
 from slotfit.model import DEPTH_KINDS, WIDTH_KINDS, Feature, Part
-from slotfit.settings import FeatureOverride, Group, Machine
+from slotfit.settings import FeatureOverride, Group, Machine, Screw
 
 MOVE_EPS = 1e-9  # [mm] two requests for one segment agree within this
 NUT_SETBACK = 2.0  # [mm]
@@ -22,6 +22,10 @@ class Settings:
     process: str
     machine: Machine
     override: FeatureOverride | None = None
+    tab_depth: float | None = None  # a tab entering blind housings: its depth (§6.6)
+    hole_radius: float | None = None  # a clearance hole whose nut changes screw size: its new radius (§6.7)
+    screw: Screw | None = None  # a captive nut's new screw size from the hardware table (§6.7)
+    old_screw: Screw | None = None  # the size it was drawn for
 
     @property
     def target(self) -> float:
@@ -60,6 +64,7 @@ class Request:
     trans: Pt | None = None  # for rigid members
     rebuild: float | None = None  # round ends: extra shift along the walls
     feature: str = ""
+    radius: float | None = None  # arcs of a re-cut round hole: the new radius about the (translated) centre
 
 
 @dataclass
@@ -80,6 +85,8 @@ class Table:
             and _same_vec(old.trans, r.trans)
             and ((old.rebuild is None) == (r.rebuild is None))
             and (old.rebuild is None or r.rebuild is None or abs(old.rebuild - r.rebuild) <= MOVE_EPS)
+            and ((old.radius is None) == (r.radius is None))
+            and (old.radius is None or r.radius is None or abs(old.radius - r.radius) <= MOVE_EPS)
         )
         if not same and old.feature != r.feature:
             self.conflicts.append((old.feature, r.feature, key))
@@ -101,9 +108,12 @@ def depth_moves(f: Feature, part: Part, s: Settings) -> list[Request]:
     delta = d - f.measured.value
     out: list[Request] = []
     if s.depth_anchor() == "keep_inside":
-        out.extend(Request(f.part, f.contour, k, -delta, feature=f.id) for k in f.roles.outer)
+        tip = s.tab_depth if s.tab_depth is not None else d
+        out.extend(Request(f.part, f.contour, k, -(tip - f.measured.value), feature=f.id) for k in f.roles.outer)
     else:
         out.extend(Request(f.part, f.contour, k, delta, feature=f.id) for k in f.roles.inner)
+        if s.tab_depth is not None:  # the shoulders sit where keep_outside puts them; the tips stop short of the floor
+            out.extend(Request(f.part, f.contour, k, d - s.tab_depth, feature=f.id) for k in f.roles.outer)
     return out
 
 
@@ -123,15 +133,17 @@ def width_moves(f: Feature, part: Part, s: Settings, table: Table) -> list[Reque
     p = f.position
     out: list[Request] = []
     if f.kind == "hole":
-        if p is None or not p.on:
+        vec: Pt = (0.0, 0.0)
+        if p is not None and p.on:
+            edge = part.contours[0].segs[p.edge]
+            arc = c.segs[0]
+            assert isinstance(arc, Arc)
+            e = table.disp(f.part, 0, p.edge)
+            axial = e + p.k * s.target - signed_offset(edge, arc.c)
+            vec = mul(left_normal(edge), axial)
+        elif s.hole_radius is None:
             return []
-        edge = part.contours[0].segs[p.edge]
-        arc = c.segs[0]
-        assert isinstance(arc, Arc)
-        e = table.disp(f.part, 0, p.edge)
-        axial = e + p.k * s.target - signed_offset(edge, arc.c)
-        vec = mul(left_normal(edge), axial)
-        return [Request(f.part, f.contour, k, trans=vec, feature=f.id) for k in range(len(c.segs))]
+        return [Request(f.part, f.contour, k, trans=vec, feature=f.id, radius=s.hole_radius) for k in range(len(c.segs))]
     a, b = f.roles.walls[0], f.roles.walls[-1]
     sa, sb = c.segs[a], c.segs[b]
     if p is not None and p.on:
@@ -204,7 +216,9 @@ def _left_right(f: Feature, part: Part, a: int, b: int) -> tuple[int, int]:
 
 
 def captive_nut_moves(f: Feature, part: Part, s: Settings, table: Table) -> list[Request]:
-    """§6.7: with keep screw_length the nut and the slot end come Δ closer to the mouth (wherever the mouth moved)."""
+    """§6.7: with keep screw_length the nut and the slot end come Δ closer to the mouth (wherever the mouth moved); a
+    new screw length moves them by the difference; a new screw size re-cuts the slot, the cross-cut and the nut
+    pocket from the hardware table, keeping the play of the drawn ones and the slot end's distance from the nut."""
     c = part.contours[f.contour]
     axis = f.axis.direction
     e = table.disp(f.part, f.contour, f.roles.mouth[0]) if f.roles.mouth else 0.0
@@ -212,11 +226,35 @@ def captive_nut_moves(f: Feature, part: Part, s: Settings, table: Table) -> list
     length_change = 0.0
     if s.override is not None and s.override.screw_length > 0:
         length_change = s.override.screw_length - f.measured.value
-    axial = (e - s.delta + length_change) if keep == "screw_length" else 0.0
+    axial = (e - s.delta + length_change) if keep == "screw_length" else length_change
+    across = [k for k in f.roles.nut if abs(dot(unit(sub(c.segs[k].b, c.segs[k].a)), axis)) < 0.5]
+    sides = [k for k in f.roles.nut if k not in across]
+    origin = f.axis.origin
+    pos = {k: dot(sub(c.segs[k].midpoint(), origin), axis) for k in across}
+    centre = sum(pos.values()) / len(pos) if pos else 0.0
+    grow_t = grow_l = grow_c = 0.0
+    if s.screw is not None and s.old_screw is not None and s.screw.size != s.old_screw.size and len(f.roles.walls) == 4:
+        from slotfit.detect.shape import line_distance
+
+        w1, _w2, _w3, w4 = (c.segs[k] for k in f.roles.walls)
+        near = [k for k in across if pos[k] < centre]
+        far = [k for k in across if pos[k] >= centre]
+        width_t = abs(pos[far[0]] - pos[near[0]]) if near and far else 0.0
+        length_l = line_distance(c.segs[sides[0]], c.segs[sides[1]]) if len(sides) == 2 else 0.0
+        clearance = line_distance(w1, w4)
+        grow_t = (s.screw.nut_t + (width_t - s.old_screw.nut_t)) - width_t
+        grow_l = (s.screw.nut_af + (length_l - s.old_screw.nut_af)) - length_l
+        grow_c = s.screw.clearance - clearance
     out = []
-    nut = [k for k in f.roles.nut if abs(dot(unit(sub(c.segs[k].b, c.segs[k].a)), axis)) < 0.5]
-    for k in nut + f.roles.bottom:
+    for k in across:
+        x = axial + (grow_t / 2 if pos[k] >= centre else -grow_t / 2)
+        out.append(Request(f.part, f.contour, k, x * dot(axis, left_normal(c.segs[k])), feature=f.id))
+    for k in f.roles.bottom:
         out.append(Request(f.part, f.contour, k, axial * dot(axis, left_normal(c.segs[k])), feature=f.id))
+    if grow_l:
+        out.extend(Request(f.part, f.contour, k, grow_l / 2, feature=f.id) for k in sides)
+    if grow_c:
+        out.extend(Request(f.part, f.contour, k, grow_c / 2, feature=f.id) for k in f.roles.walls)
     return out
 
 

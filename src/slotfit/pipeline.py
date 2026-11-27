@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import pickle
 from array import array
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 
 from slotfit.adjust.regen import ContourMoves
@@ -231,6 +231,7 @@ class Result:
     after: dict[str, object] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     reliefs: list[tuple[str, Applied]] = field(default_factory=list)  # (part label, relief)
+    blind: dict[str, float] = field(default_factory=dict)  # blind housings made: feature id -> depth
     adjusted: Drawing | None = None  # after regeneration, before corners and kerf (feature indices hold)
 
     @property
@@ -255,6 +256,7 @@ class ChunkInput:
     remembered: tuple[tuple[tuple[int, int], Remembered], ...]
     kerf: float
     checks: CheckSettings
+    blind: tuple[tuple[str, float], ...] = ()  # blind housings made on this part (§6.6): feature id -> depth
 
     def digest(self) -> str:
         feats = [
@@ -287,6 +289,7 @@ class ChunkInput:
                 self.remembered,
                 self.kerf,
                 self.checks,
+                self.blind,
             ),
             protocol=5,
         )
@@ -312,17 +315,21 @@ class ChunkOutput:
     problems: list[Problem]
     lobes: dict[str, float]  # mortise/housing id -> how far its hidden reliefs reach beyond its ends
     kerf_fallbacks: int = 0
+    features: list[Feature] = field(default_factory=list)  # the part's features as they are now (blind housings)
 
 
 def run_chunk(inp: ChunkInput) -> ChunkOutput:
-    """One part's chunk: regenerate → corners → kerf → the part's own checks (a pure function of its input)."""
+    """One part's chunk: regenerate (and make its blind housings) → corners → kerf → the part's own checks (a pure
+    function of its input)."""
     from slotfit.adjust import regenerate_part
+    from slotfit.adjust.blind import convert
     from slotfit.check import contour_checks, feature_checks
     from slotfit.corners import plan_part, relieve, tbone_depth
     from slotfit.kerf import apply_kerf
 
-    regenerated = regenerate_part(inp.part, inp.moves, inp.corners.min_segment)
-    feats = list(inp.features)
+    regenerated, feats = convert(
+        regenerate_part(inp.part, inp.moves, inp.corners.min_segment), list(inp.features), dict(inp.blind)
+    )
     remembered = dict(inp.remembered)
     plans, problems = plan_part(
         regenerated, feats, inp.corners, dict(inp.overrides), remembered, dict(inp.styles), designed=inp.part
@@ -346,7 +353,7 @@ def run_chunk(inp: ChunkInput) -> ChunkOutput:
     for pl in plans:
         if pl.style == "tbone" and kinds.get(pl.feature) in ("mortise", "housing"):
             lobes[pl.feature] = max(lobes.get(pl.feature, 0.0), tbone_depth(inp.corners.radius, pl.u))
-    return ChunkOutput(final, regenerated, relieved.applied, problems, lobes, fallbacks)
+    return ChunkOutput(final, regenerated, relieved.applied, problems, lobes, fallbacks, feats)
 
 
 _CHUNKS: OrderedDict[str, ChunkOutput] = OrderedDict()
@@ -367,19 +374,10 @@ def cached_chunk(inp: ChunkInput) -> ChunkOutput:
     return out
 
 
-def _own_group(project: Project, groups: list[Group], label: str) -> Group | None:
-    sheet = next((ps.sheet for ps in project.parts if ps.part == label), "")
-    if sheet:
-        named = next((g for g in groups if g.name == sheet), None)
-        if named is not None:
-            return named
-    return groups[0] if groups else None
-
-
 def apply(analysis: Analysis, project: Project) -> Result:
     """Adjust the analysed design to the project's groups, machine and overrides, then relieve corners, compensate
     kerf and check (SPEC §6, §7), part by part."""
-    from slotfit.adjust import adjust, effective_groups
+    from slotfit.adjust import adjust, effective_groups, own_group
     from slotfit.check import CheckSettings, count_check, overlap_check, shoulder_check
 
     tol = project.tolerances.resolved()
@@ -394,8 +392,8 @@ def apply(analysis: Analysis, project: Project) -> Result:
     for (label, ci, k), r in sorted(analysis.reliefs.items(), key=lambda kv: kv[0]):
         remembered.setdefault(label, []).append(((ci, k), r))
 
-    def chunk(part: Part, moves: dict[int, ContourMoves], feats: list[Feature]) -> ChunkOutput:
-        g = _own_group(project, groups, part.label)
+    def chunk(part: Part, moves: dict[int, ContourMoves], feats: list[Feature], blind: dict[str, float]) -> ChunkOutput:
+        g = own_group(project, groups, part.label)
         target = g.target_or_design() if g is not None else 0.0
         checks = CheckSettings(
             min_web=tol.web(target) if target > 0 else tol.web(0.0),
@@ -414,6 +412,7 @@ def apply(analysis: Analysis, project: Project) -> Result:
             remembered=tuple(remembered.get(part.label, [])),
             kerf=kerf,
             checks=checks,
+            blind=tuple(sorted(blind.items())),
         )
         return cached_chunk(inp)
 
@@ -423,6 +422,7 @@ def apply(analysis: Analysis, project: Project) -> Result:
     lobes: dict[str, float] = {}
     fallbacks = 0
     regenerated_parts = []
+    now: dict[str, Feature] = {}  # features as their chunk left them (blind housings change kind and contour)
     for part in adj.drawing.parts:
         out = adj.chunks.get(part.label)
         if not isinstance(out, ChunkOutput):
@@ -433,6 +433,8 @@ def apply(analysis: Analysis, project: Project) -> Result:
         lobes.update(out.lobes)
         fallbacks += out.kerf_fallbacks
         regenerated_parts.append(out.regenerated)
+        now.update({f.id: f for f in out.features})
+    features = [now.get(f.id, f) for f in adj.features]
     adjusted = Drawing(
         parts=regenerated_parts,
         loose=adj.drawing.loose,
@@ -441,17 +443,22 @@ def apply(analysis: Analysis, project: Project) -> Result:
         scale=adj.drawing.scale,
         format=adj.drawing.format,
     )
-    problems += count_check(analysis.drawing, adj.drawing)
+    by_id = {f.id: f for f in analysis.features}
+    became = Counter(by_id[fid].kind for fid in adj.blind if fid in by_id)  # mortises lose a hole, all gain a pocket
+    problems += count_check(analysis.drawing, adj.drawing, (0, -became["mortise"], len(adj.blind), 0))
     problems += overlap_check(analysis.drawing, adj.drawing)
-    shoulder_problems, notes = shoulder_check(adjusted, adj.features, lobes)  # feature indices hold before reliefs
+    shoulder_problems, notes = shoulder_check(adjusted, features, lobes)  # feature indices hold before reliefs
     problems += shoulder_problems
+    blind_problems, blind_notes = blind_report(features, adj.blind, adj.tab_depths, machine.bottom_clearance)
+    problems += blind_problems
+    notes += blind_notes + nut_notes(features, groups, project)
     if fallbacks:
         notes.append(f"kerf: {fallbacks} contour(s) crossed themselves when offset and were buffered instead")
     return Result(
         analysis=analysis,
         project=project,
         drawing=adj.drawing,
-        features=adj.features,
+        features=features,
         groups=adj.groups,
         problems=problems,
         repairs=list(analysis.repairs) + adj.repairs,
@@ -459,7 +466,61 @@ def apply(analysis: Analysis, project: Project) -> Result:
         notes=notes,
         reliefs=reliefs,
         adjusted=adjusted,
+        blind=dict(adj.blind),
     )
+
+
+def blind_report(
+    features: list[Feature], blind: dict[str, float], tab_depths: dict[str, float], bottom_clearance: float
+) -> tuple[list[Problem], list[str]]:
+    """Each blind housing and the tab that enters it: shortened (a mate), or a warning naming the length (§6.6)."""
+    from slotfit.settings import fmt_g
+
+    by_id = {f.id: f for f in features}
+    problems: list[Problem] = []
+    notes: list[str] = []
+    for fid, depth in sorted(blind.items()):
+        f = by_id.get(fid)
+        if f is None:
+            continue
+        tabs = [m for m in f.mates if m in tab_depths]
+        size = fmt_g(round(depth, 3))
+        if tabs:
+            for t in tabs:
+                notes.append(
+                    f"{fid} is a blind housing {size} mm deep; {t} is shortened to {fmt_g(round(tab_depths[t], 3))} mm"
+                )
+            continue
+        tab = fmt_g(round(depth - bottom_clearance, 3))
+        notes.append(f"{fid} is a blind housing {size} mm deep: shorten the tab that enters {fid} to {tab} mm")
+        problems.append(
+            Problem(
+                severity="warning",
+                code="tab_not_shortened",
+                message=f"shorten the tab that enters {fid} to {tab} mm (link its mate to do it automatically)",
+                part=f.part,
+                feature=fid,
+            )
+        )
+    return problems, notes
+
+
+def nut_notes(features: list[Feature], groups: list[Group], project: Project) -> list[str]:
+    """With keep: nut_position the screw must be longer by Δ; the report says how long (§6.7)."""
+    from slotfit.settings import fmt_g
+
+    by_group = {g.name: g for g in groups}
+    out = []
+    for f in features:
+        ov = project.feature_override(f.key)
+        g = by_group.get(f.group)
+        if f.kind != "captive_nut" or ov is None or ov.keep != "nut_position" or g is None:
+            continue
+        delta = g.target_or_design() - g.design
+        length = (ov.screw_length if ov.screw_length > 0 else f.measured.value) + delta
+        size = ov.screw if ov.screw not in ("auto", "") else f.measured.screw
+        out.append(f"{f.id} keeps its nut where it was: it needs {size} × {fmt_g(round(length, 2))} mm screws")
+    return out
 
 
 def output_format(project: Project, analysis: Analysis) -> str:
