@@ -21,8 +21,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN printf '%s\n' '#!/bin/sh' 'if [ -f /run/secrets/ca ]; then echo "$1"; fi' > /usr/local/bin/with-ca \
     && chmod +x /usr/local/bin/with-ca
 
-# libGL and libX11 (with their dependencies) are what the cadquery-ocp wheel needs beyond the slim image
-RUN --mount=type=secret,id=ca,required=false \
+# libGL and libX11 (with their dependencies) are what the cadquery-ocp wheel needs beyond the slim image.
+# APT fetches packages as _apt, which needs read access to the CA certificate.
+RUN --mount=type=secret,id=ca,required=false,mode=0444 \
     sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
     && apt-get $(with-ca "-o Acquire::https::CaInfo=/run/secrets/ca") update \
     && apt-get $(with-ca "-o Acquire::https::CaInfo=/run/secrets/ca") install -y --no-install-recommends \
@@ -38,7 +39,8 @@ RUN --mount=type=secret,id=ca,required=false \
     env $(with-ca "SSL_CERT_FILE=/run/secrets/ca") uv sync --frozen --no-dev --extra step --no-install-project
 COPY src ./src
 RUN --mount=type=secret,id=ca,required=false \
-    env $(with-ca "SSL_CERT_FILE=/run/secrets/ca") uv sync --frozen --no-dev --extra step \
+    chmod -R a+rX src \
+    && env $(with-ca "SSL_CERT_FILE=/run/secrets/ca") uv sync --frozen --no-dev --extra step \
     && /app/.venv/bin/python -c "import OCP; from slotfit.importers.steptopo import topology_pass; print('OCP ok')"
 
 RUN useradd --create-home --uid 10001 slotfit
