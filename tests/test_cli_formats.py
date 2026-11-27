@@ -11,6 +11,8 @@ def test_formats_lists_every_format_and_how_it_is_read(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("PATH", "/nonexistent")
+    monkeypatch.setenv("ProgramFiles", "/nonexistent")  # Windows' install places
+    monkeypatch.setenv("ProgramFiles(x86)", "/nonexistent")
     for var in ("SLOTFIT_INKSCAPE", "SLOTFIT_GHOSTSCRIPT", "SLOTFIT_DWG2DXF"):
         monkeypatch.delenv(var, raising=False)
     assert main(["formats"]) == 0

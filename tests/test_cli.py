@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -101,6 +103,16 @@ def test_fit_twice_gives_byte_identical_files(box: Path, tmp_path: Path) -> None
     for out in (a, b):
         assert main(["fit", str(box), "--thickness", "4", "-o", str(out)]) == 0
     assert files(a) == files(b)
+
+
+def test_a_console_without_the_characters_shows_them_as_question_marks(
+    box: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))  # a Windows pipe: strict, no "→"
+    assert main(["fit", str(box), "--thickness", "4", "-o", str(tmp_path / "out")]) == 0
+    sys.stdout.flush()
+    assert "3.00 ? 4.00 mm" in raw.getvalue().decode("cp1252")
 
 
 def test_the_input_is_never_overwritten(box: Path, tmp_path: Path) -> None:

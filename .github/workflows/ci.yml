@@ -47,3 +47,28 @@ jobs:
         run: uv run mypy
       - name: Tests
         run: uv run pytest
+
+  windows:
+    # A Windows laptop without Docker, as the README's Windows section installs it: uv, Python 3.14, the step extra.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync --python 3.14 --extra step
+      - name: Mypy (strict)
+        run: uv run mypy
+      - name: Tests
+        run: uv run pytest
+      - name: Commands as a user runs them (output piped through the Windows code page)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          uv run slotfit formats > formats.txt
+          uv run slotfit inspect src/slotfit/samples/box-3mm.svg -o out-inspect > inspect.txt
+          uv run slotfit fit src/slotfit/samples/box-3mm.svg --thickness 4 --process router --tool 6 --corners auto -o out > fit.txt
+          uv run slotfit new tab_box --size 200x150x100 --thickness 4 --set fastening=M3 -o out/tab-box.svg
+          uv run slotfit coupon --thickness 4 -o out/coupon.svg
+          Get-Content formats.txt, inspect.txt, fit.txt
+          Get-ChildItem out, out-inspect

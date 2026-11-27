@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -11,6 +12,8 @@ import pytest
 import yaml
 
 from slotfit.cache import SessionCache
+from slotfit.convert.programs import needs_xvfb
+from slotfit.convert.sandbox import OS_KEEP
 from slotfit.importers import IMPORTERS, ImportFailure, ImportOptions, find_importer, read_file
 from slotfit.repair import repair
 from slotfit.settings import Project, Size, TabBoxSettings
@@ -29,7 +32,8 @@ DXF_OUT_TEXT = (
     "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n"
     "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n0\n0\nENDSEC\n0\nEOF\n"
 )
-ALLOWED_ENV = {"PATH", "LC_ALL", "HOME", "TMPDIR", "TMP", "TEMP", "DISPLAY"}
+ALLOWED_ENV = {"PATH", "LC_ALL", "HOME", "TMPDIR", "TMP", "TEMP", "DISPLAY", *OS_KEEP}
+SHELL_ENV = {"PWD", "SHLVL", "_"} | ({"PROMPT"} if sys.platform == "win32" else set())  # what a shell adds itself
 
 
 @pytest.fixture
@@ -39,6 +43,8 @@ def bin_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("SECRET_TOKEN", "do-not-leak")
     monkeypatch.setenv("DISPLAY", ":99")
+    for var in ("ProgramFiles", "ProgramFiles(x86)"):  # where a converter could be found on Windows: empty here
+        monkeypatch.setenv(var, str(tmp_path / "no-programs"))
     for var in ("SLOTFIT_INKSCAPE", "SLOTFIT_GHOSTSCRIPT", "SLOTFIT_DWG2DXF", "SLOTFIT_CONVERT_TIMEOUT"):
         monkeypatch.delenv(var, raising=False)
     return folder
@@ -55,11 +61,11 @@ def test_inkscape_arguments_clean_environment_and_folder(bin_dir: Path, monkeypa
     assert call["argv"] == [
         "--export-type=svg",
         "--export-plain-svg",
-        f"--export-filename={tmp}/output.svg",
-        f"{tmp}/input.cdr",
+        "--export-filename=" + os.path.join(tmp, "output.svg"),
+        os.path.join(tmp, "input.cdr"),
     ]
     env = call["env"]
-    assert set(env) - {"PWD", "SHLVL", "_"} <= ALLOWED_ENV
+    assert {k for k in env if not k.startswith("=")} - SHELL_ENV <= ALLOWED_ENV  # "=C:" is Windows' cwd of drive C
     assert "SECRET_TOKEN" not in env
     assert env["HOME"] == tmp and env["TMPDIR"] == tmp and env["DISPLAY"] == ":99"
     assert env["LC_ALL"] == "C.UTF-8"
@@ -73,6 +79,9 @@ def test_xvfb_run_wraps_inkscape_without_a_display(bin_dir: Path, monkeypatch: p
     monkeypatch.delenv("DISPLAY")
     read_file(b"wmf bytes", "clip.wmf", ImportOptions(cache=SessionCache()))
     rows = standin.calls(bin_dir)
+    if not needs_xvfb():  # Windows and macOS always have a display: Inkscape runs as it is
+        assert [r["prog"] for r in rows] == ["inkscape"]
+        return
     assert [r["prog"] for r in rows] == ["xvfb-run", "inkscape"]
     assert rows[0]["argv"][:2] == ["-a", str(prog)]
     assert "DISPLAY" not in rows[1]["env"]
@@ -83,6 +92,9 @@ def test_missing_xvfb_run_is_reported_like_a_missing_program(bin_dir: Path, monk
     monkeypatch.setenv("SLOTFIT_INKSCAPE", str(prog))
     monkeypatch.delenv("DISPLAY")
     monkeypatch.setenv("PATH", str(bin_dir))
+    if not needs_xvfb():  # Windows and macOS always have a display
+        assert find_importer("clip.emf", b"", ImportOptions()).key == "emf"
+        return
     with pytest.raises(ImportFailure, match="xvfb-run"):
         find_importer("clip.emf", b"", ImportOptions())
 
@@ -102,8 +114,8 @@ def test_ghostscript_arguments_and_pdf_result(bin_dir: Path) -> None:
         "-dEPSCrop",
         "-sDEVICE=pdfwrite",
         "-o",
-        f"{tmp}/output.pdf",
-        f"{tmp}/input.eps",
+        os.path.join(tmp, "output.pdf"),
+        os.path.join(tmp, "input.eps"),
     ]
 
 
@@ -113,7 +125,7 @@ def test_dwg2dxf_arguments(bin_dir: Path) -> None:
     assert raw.format == "dwg" and len(raw.segments) == 1
     (call,) = standin.calls(bin_dir)
     tmp = call["cwd"]
-    assert call["argv"] == ["-y", "-o", f"{tmp}/output.dxf", f"{tmp}/input.dwg"]
+    assert call["argv"] == ["-y", "-o", os.path.join(tmp, "output.dxf"), os.path.join(tmp, "input.dwg")]
 
 
 def test_failure_shows_the_last_4kb_of_the_error_output(bin_dir: Path) -> None:
@@ -190,6 +202,37 @@ def test_program_paths_are_host_settings_only(bin_dir: Path, monkeypatch: pytest
     monkeypatch.setenv("PATH", str(bin_dir))
     with pytest.raises(ImportFailure, match="Inkscape"):
         find_importer("a.cdr", b"", ImportOptions())
+
+
+def test_on_windows_the_programs_are_also_found_by_their_windows_names_and_install_places(
+    bin_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from slotfit.convert.programs import find
+
+    files, files86 = tmp_path / "Program Files", tmp_path / "Program Files (x86)"
+    for exe in ("gs/gs9.56.1/bin/gswin64c.exe", "gs/gs10.05.0/bin/gswin64c.exe", "Inkscape/bin/inkscape.com"):
+        (files / exe).parent.mkdir(parents=True, exist_ok=True)
+        (files / exe).write_bytes(b"")
+    monkeypatch.setenv("ProgramFiles", str(files))
+    monkeypatch.setenv("ProgramFiles(x86)", str(files86))
+    monkeypatch.setenv("PATH", str(bin_dir))
+    assert find("ghostscript", platform="win32") == str(files / "gs/gs10.05.0/bin/gswin64c.exe")  # the newest
+    assert find("inkscape", platform="win32") == str(files / "Inkscape/bin/inkscape.com")
+    assert find("dwg2dxf", platform="win32") == ""
+    assert find("ghostscript", platform="linux") == "" and find("inkscape", platform="linux") == ""
+    standin.install(bin_dir, "gswin64c", b"")
+    assert Path(find("ghostscript", platform="win32")).parent == bin_dir  # on PATH first
+    monkeypatch.setenv("SLOTFIT_GHOSTSCRIPT", str(bin_dir / "does-not-exist"))
+    assert find("ghostscript", platform="win32") == ""  # the host setting wins, even when it is wrong
+
+
+def test_only_an_x11_system_without_a_display_needs_xvfb(monkeypatch: pytest.MonkeyPatch) -> None:
+    from slotfit.convert.programs import needs_xvfb
+
+    monkeypatch.delenv("DISPLAY", raising=False)
+    assert needs_xvfb("linux") and not needs_xvfb("win32") and not needs_xvfb("darwin")
+    monkeypatch.setenv("DISPLAY", ":0")
+    assert not needs_xvfb("linux")
 
 
 # --------------------------------------------------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -94,6 +95,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _out(text: str) -> None:
     sys.stdout.write(text + "\n")
+
+
+def _tolerant_streams() -> None:
+    """A console or pipe whose code page lacks a character (Windows' cp1252 has no "→") shows "?" for it, not a crash."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
 
 
 def _settings_error(where: str, exc: ValidationError) -> UsageError:
@@ -198,8 +206,9 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
     stem = Path(args.file).stem
-    (out / f"{stem}.report.md").write_text(analysis_report(a), encoding="utf-8")
-    (out / f"{stem}.report.svg").write_text(render(a.drawing, a.features, a.problems, RenderOptions()), encoding="utf-8")
+    report_svg = render(a.drawing, a.features, a.problems, RenderOptions())
+    (out / f"{stem}.report.md").write_text(analysis_report(a), encoding="utf-8", newline="\n")  # the same bytes on Windows
+    (out / f"{stem}.report.svg").write_text(report_svg, encoding="utf-8", newline="\n")
     return EXIT_OK
 
 
@@ -424,6 +433,7 @@ COMMANDS = ("gui", "serve", "formats", "inspect", "fit", "new", "coupon")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    _tolerant_streams()
     parser = build_parser()
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or (argv[0] not in COMMANDS and argv[0] not in ("-h", "--help", "--version")):

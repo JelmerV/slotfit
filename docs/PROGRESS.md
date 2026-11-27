@@ -31,9 +31,9 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 
 ## Next
 
-All fourteen milestones are done (v0.1.0, tag `v0.1.0`). What remains open is listed in the final report and in
-DECISIONS [M13]: the full Docker image could not be built in the build environment (deb.debian.org blocked by its
-network policy; a variant without the system-library step was built and passed the standard flow).
+All fourteen milestones are done (v0.1.0, tag `v0.1.0`). After the release: the full Docker image was built and
+passed the standard flow once the environment allowed deb.debian.org (DECISIONS [M13]); Windows without Docker got a
+README section, console and converter fixes and a CI job (DECISIONS [after v0.1.0]).
 
 Verification done at the end (see the final report): every CLI command of §2.1 on both samples and every template
 with exit codes and byte-identical second runs (158 checks); the GUI standard flow in Playwright with screenshots;

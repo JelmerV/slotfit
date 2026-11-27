@@ -47,6 +47,8 @@ def clean_env(tmp: str, path_env: str, display: str) -> dict[str, str]:
 
 
 def _limits(timeout: float) -> None:  # pragma: no cover - runs in the child before exec
+    if sys.platform == "win32":  # never used there: Windows has no preexec_fn
+        return
     import resource
 
     cpu = max(1, int(timeout + 0.999))
@@ -56,7 +58,10 @@ def _limits(timeout: float) -> None:  # pragma: no cover - runs in the child bef
 
 def _kill_group(proc: subprocess.Popen[bytes]) -> None:
     if sys.platform == "win32":  # pragma: no cover
-        proc.kill()
+        # the whole tree, as a process group does elsewhere; the open process handle keeps the id from being reused
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
+        with contextlib.suppress(OSError):
+            proc.kill()
         return
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(proc.pid, signal.SIGKILL)

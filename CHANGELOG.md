@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Windows:** a README section for running it without Docker; console output that a non-UTF-8 code page cannot show
+  is replaced instead of failing; inspect reports have the same bytes on every OS; Inkscape runs without `xvfb-run`,
+  Ghostscript is found as `gswin64c` and both in their usual places under Program Files; a converter timeout ends the
+  whole process tree. CI runs the test suite and the quickstart's commands on Windows.
+- **Docker:** the CA build secret is readable for apt's unprivileged user, so the full image builds behind a
+  TLS-intercepting proxy, and the sources are made readable for the non-root user that runs the server.
+
 ## 0.1.0 — 2026-11-27
 
 The first release: everything in `docs/SPEC.md` v1.

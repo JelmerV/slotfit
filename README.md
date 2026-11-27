@@ -22,6 +22,27 @@ uv tool install "slotfit[step] @ git+https://github.com/jelmerstt/slotfit"   # w
 
 From a checkout: `uv sync` (add `--extra step` for STEP/IGES), then `uv run slotfit`.
 
+### Windows
+
+No Docker and no Python install needed: uv fetches Python itself. In PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"   # uv; then open a new window
+uv tool install "slotfit[step] @ git+https://github.com/jelmerstt/slotfit"
+slotfit                                    # opens the page in your browser; Ctrl+C in the window stops it
+```
+
+- The `git+https` install needs [Git for Windows](https://git-scm.com/download/win); it asks you to sign in to GitHub
+  when the repository is private. Without Git: download the repository as a ZIP, unpack it, and run
+  `uv tool install ".[step]"` in that folder.
+- `slotfit` not found afterwards? Run `uv tool update-shell` and open a new window.
+- `uv tool upgrade slotfit` updates it.
+- Inkscape, Ghostscript and LibreDWG are optional, as below. slotfit also looks in their usual folders under Program
+  Files; elsewhere, set `SLOTFIT_INKSCAPE` (for example `C:\Program Files\Inkscape\bin\inkscape.com`) and
+  `SLOTFIT_GHOSTSCRIPT` (`gswin64c.exe`).
+
+CI runs the test suite and the quickstart's commands on Windows.
+
 ### Optional converter programs
 
 These formats are read through a program on your computer, run in a sandbox (a clean environment, a temporary home
@@ -113,10 +134,6 @@ BASE=mirror.gcr.io/library/python:3.14-slim` uses a mirror.
 **One instance.** A browser tab keeps its state in the process that served its page, over a websocket, so several
 instances need a proxy with sticky sessions; v1 runs one. A tab whose instance restarts shows "This session has ended
 — reload to start again" — nothing was stored, so a reload starts fresh.
-
-> In the environment where v0.1.0 was built, the image's system-library step could not run (the Debian package host was
-> blocked by that environment's network policy), so the full image was not built there; a variant without that step was
-> built, run, and passed the standard flow in a browser. See `docs/DECISIONS.md` [M13].
 
 ## Safety and privacy
 

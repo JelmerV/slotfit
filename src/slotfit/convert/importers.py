@@ -10,7 +10,7 @@ import shutil
 from functools import lru_cache
 from typing import Any
 
-from slotfit.convert.programs import PROGRAMS, display, find, path_env, timeout
+from slotfit.convert.programs import PROGRAMS, display, find, needs_xvfb, path_env, timeout
 from slotfit.convert.sandbox import ConversionError, Plan, run, version
 
 ONLINE = "not available online (converter formats need a program on your own computer)"
@@ -50,7 +50,7 @@ class _Converter:
         path = find(self.program)
         if not path:
             return False, PROGRAMS[self.program].install
-        if self.program == "inkscape" and not display() and not shutil.which("xvfb-run"):
+        if self.program == "inkscape" and needs_xvfb() and not shutil.which("xvfb-run"):
             return False, "xvfb-run (Xvfb), because Inkscape's import needs a display"
         return True, f"{path} ({program_version(path) or 'version unknown'})"
 
@@ -100,7 +100,7 @@ class _Inkscape(_Converter):
 
     def argv(self, path: str) -> tuple[str, ...]:
         cmd = (path, "--export-type=svg", "--export-plain-svg", "--export-filename={out}", "{in}")
-        if not display():
+        if needs_xvfb():
             return ("xvfb-run", "-a", *cmd)  # Inkscape's import needs a display
         return cmd
 
