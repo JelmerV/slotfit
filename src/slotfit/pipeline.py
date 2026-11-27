@@ -6,6 +6,7 @@ import hashlib
 import pickle
 from array import array
 from collections import Counter, OrderedDict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from slotfit.adjust.regen import ContourMoves
@@ -103,6 +104,22 @@ def stage_keys(data: bytes, name: str, project: Project) -> tuple[str, str, str]
 
 def analyse(data: bytes, name: str, project: Project, cache: SessionCache | None = None) -> Analysis:
     """Read, repair and detect a design file. With a session cache, a stage re-runs only when its inputs changed."""
+    a = _analyse(data, name, project, cache)
+    digest = hashlib.sha256(data).hexdigest()
+    if project.source.sha256 and project.source.sha256 != digest:
+        a.problems = [
+            *a.problems,
+            Problem(
+                severity="warning",
+                code="source_changed",
+                message=f"the project was saved for another file ({project.source.file or 'sha256 '}"
+                f"{'' if project.source.file else project.source.sha256[:12]}); its overrides are matched by key",
+            ),
+        ]
+    return a
+
+
+def _analyse(data: bytes, name: str, project: Project, cache: SessionCache | None) -> Analysis:
     k_read, k_rep, k_det = stage_keys(data, name, project)
     if cache is not None:
         hit = cache.stages.get(k_det)
@@ -136,6 +153,12 @@ def _detect_stage(raw: RawDrawing, rep: RepairResult, name: str, project: Projec
     bodies = [b.thickness for b in raw.bodies if not b.skipped]
     drawing, reliefs, relief_summary = normalise(rep.drawing)
     det = detect(drawing, project, bodies, set(reliefs))
+    if project.manual:
+        from slotfit.detect.manual import apply_manual, renumber
+
+        det.features, manual_problems = apply_manual(drawing, det.features, det.groups, project.manual)
+        renumber(drawing, det.features)
+        det.problems += manual_problems
     if project.repair.keep_existing_reliefs and reliefs:
         _keep_reliefs(drawing, det.features, reliefs)
     tol = project.tolerances.resolved()
@@ -417,7 +440,7 @@ def apply(analysis: Analysis, project: Project) -> Result:
         return cached_chunk(inp)
 
     adj = adjust(analysis.drawing, analysis.features, analysis.groups, project, run_chunk=chunk)
-    problems = list(analysis.problems) + adj.problems
+    problems = list(analysis.problems) + adj.problems + _unmatched_corners(analysis.drawing, overrides)
     reliefs: list[tuple[str, Applied]] = []
     lobes: dict[str, float] = {}
     fallbacks = 0
@@ -468,6 +491,27 @@ def apply(analysis: Analysis, project: Project) -> Result:
         adjusted=adjusted,
         blind=dict(adj.blind),
     )
+
+
+def _unmatched_corners(drawing: Drawing, overrides: Mapping[str, str]) -> list[Problem]:
+    """A corner override whose key matches no concave corner of the design is reported (§5.5)."""
+    if not overrides:
+        return []
+    from slotfit.corners import concave_corners, corner_key
+
+    found: set[str] = set()
+    for p in drawing.parts:
+        box = p.bbox()
+        for c in p.contours:
+            found.update(corner_key(box, c.segs[k].b) for k in concave_corners(c))
+    return [
+        Problem(
+            severity="warning",
+            code="corner_unmatched",
+            message=f"the corner override for key {key} matches no corner (the design changed?)",
+        )
+        for key in sorted(set(overrides) - found)
+    ]
 
 
 def blind_report(

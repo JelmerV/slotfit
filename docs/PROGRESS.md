@@ -24,22 +24,23 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 8. Adjustment; exporters with layer templates and per-part files; report and compare SVG; `inspect`, `fit`, `new`
 - [x] 9. Corner styles, matchers, auto; kerf; checks; part chunks and spatial indexes
 - [x] 10. Blind housings, captive nuts, `slotfit coupon`
-- [ ] 11. Project files: save and load, `--project`, manual tags, corner overrides
+- [x] 11. Project files: save and load, `--project`, manual tags, corner overrides
 - [ ] 12. GUI
 - [ ] 13. Online mode; Dockerfile
 - [ ] 14. Finish: README, CHANGELOG, version 0.1.0, tag v0.1.0
 
 ## Next
 
-Milestone 11: project files — save and load (`slotfit: 1` format key, `source.sha256` warning on another file),
-`--project` (exists), manual tags (§5.5: `manual` entries by edge keys create features with source manual), corner
-overrides (exist: `corners` by corner key, applied in `corners.plan_part`). Tests: Project files (a saved project loads
-back equal; feature overrides, manual tags and corner overrides apply by key after the design is moved by (100, 50) mm; a
-key that no longer matches is reported; another `source.sha256` warns; a file without `slotfit: 1` exits 2).
+Milestone 12: the GUI (SPEC §9): NiceGUI page (`slotfit [gui] [FILE]`, `--port`, `--no-browser`), the server-rendered
+viewer component (render.py), the settings forms (forms/), the standard flow of §9.4 in ≤ 5 interactions, export
+byte-identical to CLI `fit`, Save project, tag mode, the Files interface (§10, `files.py`). Tests: GUI (User fixture:
+box sample + thickness 4 → finger edges read 3.00 → 4.00; tagging adds to the list; the standard flow ≤ 5 interactions
+and the same files as CLI fit; repairs, skipped features, links and problems of the messiness fixtures in the lists and
+the report; one Playwright test in the optional browser group: hover tooltip, click selects the row).
 
-Where things are: M9 `corners/`, `kerf.py`, `check.py`, chunk + stage cache in `pipeline.py`; M10 `adjust/blind.py`
-(blind conversion in the chunk), `blind_depths`/`own_group` in `adjust/__init__.py`, nut re-cut in
-`adjust/moves.captive_nut_moves`, `coupon.py` + `slotfit coupon`.
+Where things are: M9 `corners/`, `kerf.py`, `check.py`, chunk + stage cache in `pipeline.py`; M10 `adjust/blind.py`,
+nut re-cut in `adjust/moves.captive_nut_moves`, `coupon.py`; M11 `detect/manual.py` (tags by edge key, wired in
+`pipeline._detect_stage`), the sha256 warning in `pipeline.analyse`, `_unmatched_corners` in `pipeline.apply`.
 
 ## Half-finished
 
