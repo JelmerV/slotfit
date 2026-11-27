@@ -4,15 +4,58 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from slotfit.adjust.moves import Request, Settings, Table, feature_requests, link_edge_move, stay_requests
 from slotfit.adjust.regen import ContourMoves, RegenFailure, regenerate
 from slotfit.adjust.squaring import square_walls
+from slotfit.geom import Contour
 from slotfit.model import DEPTH_KINDS, WIDTH_KINDS, Drawing, Feature, Part, Problem, RepairRecord
 from slotfit.settings import FeatureOverride, Group, Project, fmt_g
 
 MAX_ROUNDS = 64
+
+
+class ChunkFailure(Exception):
+    """Regeneration failed on some contours of a part: (contour, segments, reason) for each."""
+
+    def __init__(self, failures: list[tuple[int, list[int], str]]) -> None:
+        super().__init__("; ".join(f[2] for f in failures))
+        self.failures = failures
+
+
+class ChunkOut(Protocol):
+    @property
+    def part(self) -> Part: ...
+
+
+ChunkRunner = Callable[[Part, dict[int, ContourMoves], list[Feature]], ChunkOut]
+
+
+@dataclass
+class Regenerated:
+    part: Part
+
+
+def regenerate_part(part: Part, moves: dict[int, ContourMoves], min_segment: float) -> Part:
+    """The part's contours after their edge moves (SPEC §6.8); ChunkFailure names every contour that failed."""
+    contours: list[Contour] = []
+    failures: list[tuple[int, list[int], str]] = []
+    for ci, c in enumerate(part.contours):
+        m = moves.get(ci)
+        if m is None:
+            contours.append(c)
+            continue
+        try:
+            contours.append(regenerate(c, m, min_segment))
+        except RegenFailure as exc:
+            failures.append((ci, exc.segments, exc.reason))
+            contours.append(c)
+    if failures:
+        raise ChunkFailure(failures)
+    return Part(part.label, contours, part.valid, part.invalid_reason, part.invalid_at, part.body, part.thickness)
 
 
 @dataclass
@@ -30,6 +73,7 @@ class Adjusted:
     repairs: list[RepairRecord] = field(default_factory=list)
     after: dict[str, After] = field(default_factory=dict)
     moves: dict[tuple[str, int], ContourMoves] = field(default_factory=dict)
+    chunks: dict[str, ChunkOut] = field(default_factory=dict)  # part label -> its chunk's output
 
 
 def effective_groups(groups: list[Group], project: Project) -> list[Group]:
@@ -131,7 +175,16 @@ def joints(features: list[Feature]) -> dict[str, set[str]]:
     return {f.id: groups[find(f.id)] for f in features}
 
 
-def adjust(drawing: Drawing, features: list[Feature], groups_in: list[Group], project: Project) -> Adjusted:
+def adjust(
+    drawing: Drawing,
+    features: list[Feature],
+    groups_in: list[Group],
+    project: Project,
+    run_chunk: ChunkRunner | None = None,
+) -> Adjusted:
+    """Edge moves for every feature (the pass that crosses parts), then each valid part's chunk (§12.4); a feature
+    whose chunk fails rolls back its joint, and the chunks run again until none fails (unchanged ones are cached by
+    the runner)."""
     groups = effective_groups(groups_in, project)
     by_group = {g.name: g for g in groups}
     feats, overrides, problems = apply_overrides(features, project)
@@ -156,6 +209,15 @@ def adjust(drawing: Drawing, features: list[Feature], groups_in: list[Group], pr
     withdrawn: dict[str, str] = {}  # feature -> reason
     result_parts: dict[str, Part] = {}
     moves: dict[tuple[str, int], ContourMoves] = {}
+    chunks: dict[str, ChunkOut] = {}
+    by_part: dict[str, list[Feature]] = defaultdict(list)
+    for f in feats:
+        by_part[f.part].append(f)
+
+    def default_chunk(part: Part, pm: dict[int, ContourMoves], _feats: list[Feature]) -> ChunkOut:
+        return Regenerated(regenerate_part(part, pm, tol.min_segment))
+
+    runner = run_chunk or default_chunk
     for _ in range(MAX_ROUNDS):
         active = [f for f in feats if f.id not in skipped and f.id not in withdrawn]
         table = Table()
@@ -186,26 +248,24 @@ def adjust(drawing: Drawing, features: list[Feature], groups_in: list[Group], pr
         if not failed:
             moves = _contour_moves(table)
             result_parts = {}
+            chunks = {}
+            per_part: dict[str, dict[int, ContourMoves]] = defaultdict(dict)
+            for (label, ci), m in moves.items():
+                per_part[label][ci] = m
             for part in squared.parts:
                 if not part.valid:
                     result_parts[part.label] = part
                     continue
-                new_contours = []
-                for ci, c in enumerate(part.contours):
-                    m = moves.get((part.label, ci))
-                    if m is None:
-                        new_contours.append(c)
-                        continue
-                    try:
-                        new_contours.append(regenerate(c, m, tol.min_segment))
-                    except RegenFailure as exc:
-                        for fid in _blame(table, part.label, ci, exc.segments, feats):
+                try:
+                    out = runner(part, per_part.get(part.label, {}), by_part.get(part.label, []))
+                except ChunkFailure as exc:
+                    for ci, segs, reason in exc.failures:
+                        for fid in _blame(table, part.label, ci, segs, feats):
                             if fid not in withdrawn:
-                                failed[fid] = f"a wall of {fid} is shorter than the move ({exc.reason})"
-                        new_contours.append(c)
-                result_parts[part.label] = Part(
-                    part.label, new_contours, part.valid, part.invalid_reason, part.invalid_at, part.body, part.thickness
-                )
+                                failed[fid] = f"a wall of {fid} is shorter than the move ({reason})"
+                    continue
+                chunks[part.label] = out
+                result_parts[part.label] = out.part
         if not failed:
             break
         for fid, reason in failed.items():
@@ -245,7 +305,14 @@ def adjust(drawing: Drawing, features: list[Feature], groups_in: list[Group], pr
             )
         )
     return Adjusted(
-        drawing=out_drawing, features=feats, groups=groups, problems=problems, repairs=records, after=after, moves=moves
+        drawing=out_drawing,
+        features=feats,
+        groups=groups,
+        problems=problems,
+        repairs=records,
+        after=after,
+        moves=moves,
+        chunks=chunks,
     )
 
 

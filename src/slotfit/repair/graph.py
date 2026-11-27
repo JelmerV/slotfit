@@ -19,11 +19,15 @@ class NodeIndex:
         self.cell = max(tol * 4.0, 1e-9)
         self.points: list[Pt] = []
         self.grid: dict[tuple[int, int], list[int]] = defaultdict(list)
+        self.exact: dict[Pt, int] = {}
 
     def _key(self, p: Pt) -> tuple[int, int]:
         return (math.floor(p[0] / self.cell), math.floor(p[1] / self.cell))
 
     def find(self, p: Pt) -> int:
+        hit = self.exact.get(p)
+        if hit is not None:
+            return hit
         kx, ky = self._key(p)
         best = -1
         best_d = self.tol
@@ -39,9 +43,11 @@ class NodeIndex:
     def add(self, p: Pt) -> int:
         i = self.find(p)
         if i >= 0:
+            self.exact.setdefault(p, i)
             return i
         self.points.append(p)
         self.grid[self._key(p)].append(len(self.points) - 1)
+        self.exact[p] = len(self.points) - 1
         return len(self.points) - 1
 
 

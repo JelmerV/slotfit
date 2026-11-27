@@ -222,9 +222,11 @@ def short_hash(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
 
 
-def feature_key(kind: str, part: Part, points: list[Pt]) -> str:
-    """Key of SPEC §5.6: SHA-1 over ``kind|W×H|`` + end points relative to the part's lower-left, sorted."""
-    x0, y0, x1, y1 = part.bbox()
+def feature_key(kind: str, part: Part | tuple[float, float, float, float], points: list[Pt]) -> str:
+    """Key of SPEC §5.6: SHA-1 over ``kind|W×H|`` + end points relative to the part's lower-left, sorted.
+
+    ``part`` may be the part's bounding box, to compute many keys of one part cheaply."""
+    x0, y0, x1, y1 = part if isinstance(part, tuple) else part.bbox()
     size = f"{round(x1 - x0, 1):.1f}x{round(y1 - y0, 1):.1f}"
     rel = sorted((f"{round(p[0] - x0, 2) + 0.0:.2f}", f"{round(p[1] - y0, 2) + 0.0:.2f}") for p in points)
     return short_hash(f"{kind}|{size}|" + ";".join(f"{a},{b}" for a, b in rel))

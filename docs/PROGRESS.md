@@ -22,7 +22,7 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 6. PDF/AI, LightBurn, STEP/IGES with the topology pass and cache; convert module; `slotfit formats`
 - [x] 7. Detection, unit guess
 - [x] 8. Adjustment; exporters with layer templates and per-part files; report and compare SVG; `inspect`, `fit`, `new`
-- [ ] 9. Corner styles, matchers, auto; kerf; checks; part chunks and spatial indexes
+- [x] 9. Corner styles, matchers, auto; kerf; checks; part chunks and spatial indexes
 - [ ] 10. Blind housings, captive nuts, `slotfit coupon`
 - [ ] 11. Project files: save and load, `--project`, manual tags, corner overrides
 - [ ] 12. GUI
@@ -31,9 +31,15 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 
 ## Next
 
-Milestone 9: corner styles (dogbone, tbone, fillet, none) with the allowance, the matchers of §4.4 (normalising existing
-reliefs before detection), `corners: auto`; kerf compensation; the checks of §7.8; part chunks with a digest cache and
-the stage cache; spatial indexes. Tests: Reliefs and kerf, Checks, Performance (5 000 and 50 000 segments).
+Milestone 10: blind housings (§6.6: per-feature `blind`, depth default half the own sheet, the mate's tab shortened to
+depth − bottom_clearance, the housing pocket with hidden T-bone reliefs, the check "mate's tab not shortened"), captive
+nut extras (§6.7: screw size change from the hardware table), `slotfit coupon` (§7.7) with golden files. Tests: Blind
+and nuts (blind wall mortises give mated tabs depth − 0.2; an M3 nut centre stays screw_length − 2 from the wall's outer
+face with either anchor), coupon golden files.
+
+Where things are (M9): `corners/` (styles, §4.4 matcher `match.py`, planning and relief geometry in `__init__.py`),
+`kerf.py`, `check.py`, and in `pipeline.py` the chunk (`ChunkInput`, `run_chunk`, `cached_chunk`) and the stage cache
+(`stage_keys`, `analyse`). `adjust()` takes a chunk runner and rolls back joints whose chunk fails.
 
 ## Half-finished
 

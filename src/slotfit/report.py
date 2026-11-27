@@ -138,6 +138,10 @@ def result_report(r: Result, names: CustomLayers) -> str:
         value = _mm(after.value) if after else ""
         lines.append(f"| {f.id} | {f.kind} | {_mm(f.measured.value)} | {value} | {what} | {link} | {status} |")
     lines.append("")
+    if r.reliefs:
+        styles = Counter(ap.style for _, ap in r.reliefs)
+        what = ", ".join(f"{n} {style}{'s' if n != 1 else ''}" for style, n in sorted(styles.items()))
+        lines += ["## Corners", "", f"- reliefs: {what} (radius {_mm(m.tool_diameter / 2 + m.relief_extra)} mm)", ""]
     skipped = [f.id for f in r.features if getattr(r.after.get(f.id), "status", "") in ("skipped", "rolled back")]
     if skipped:
         lines += ["## Skipped features", ""] + [f"- {fid}" for fid in skipped] + [""]

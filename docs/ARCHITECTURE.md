@@ -20,6 +20,12 @@ cli ─► pipeline ◄─ gui (NiceGUI page, viewer component, forms, Files)
 - **Registries** (importers, repairs, detectors, corners, templates, exporters) are dicts filled by the package and by
   entry points; the external converters (`convert`) are registered only through the `slotfit.importers` entry point.
 - **Pipeline**: `analyse(source, project) -> Analysis`, `apply(analysis, project) -> Result`, `export(result,
-  project) -> dict[str, bytes]`, with a stage cache and per-part chunks keyed by digests.
+  project) -> dict[str, bytes]`. `analyse` keeps each stage's output in the session cache, keyed by that stage's own
+  inputs (read → repair → detect). Before detection, `corners.normalise` replaces reliefs found in the file by sharp
+  corners and remembers them. `apply` turns every feature into edge moves (the only pass that crosses parts), then runs
+  one chunk per part — regenerate → corners → kerf → the part's own checks — cached by a digest of its input; a chunk
+  that fails rolls back its joints and the chunks run again; the checks across parts run last.
+- **Spatial indexes** (`repair.graph.BoxGrid`, `PointGrid`, `NodeIndex`) serve chaining, kerf's self-intersection test
+  and the checks; nothing compares all pairs.
 - **Processes**: the STEP topology pass and the converters run in a process pool (one worker for the CLI); the GUI runs
   the other stages in a worker thread off the event loop.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
@@ -32,6 +33,7 @@ from slotfit.settings import RepairSettings, ResolvedTolerances
 LOCATIONS_KEPT = 50  # locations kept per repair record
 ARC_MIN_SEGMENTS = 6  # runs of at least this many segments may become an arc
 SHORT_RUN_FACTOR = 3.0  # a run shorter than 3 × straighten_tolerance is not split further
+HARD_CORNER_FACTOR = 4.0  # a point this far (× tolerance) from its neighbours' chord always ends a straightened run
 JUNCTION_FACTOR = 10.0  # two straightened lines meet at their intersection when it is this close (× tolerance)
 PARALLEL_SIN = 1e-3  # lines whose directions differ less than this (sine) are treated as parallel when joining
 EXACT_ANGLE = 1e-12  # [rad] a line this close to its target direction is left untouched
@@ -253,7 +255,9 @@ class Straighten:
             if is_closed:
                 pts, ids = _rotate_closed(pts, ids)
             pieces: list[tuple[int, int, Pt, Pt, float] | tuple[int, int]] = []
-            self._split(pts, 0, len(pts) - 1, tol, pieces)
+            cuts = _hard_corners(pts, is_closed, tol)
+            for lo, hi in itertools.pairwise(cuts):
+                self._split(pts, lo, hi, tol, pieces)
             if all(len(p) == 2 or p[1] - p[0] == 1 for p in pieces):
                 continue
             new_segs = self._assemble(pts, pieces, is_closed, tol)
@@ -334,6 +338,25 @@ class Straighten:
         return out
 
 
+def _hard_corners(pts: list[Pt], closed: bool, tol: float) -> list[int]:
+    """Indices that split a chain before fitting: the ends and every point far (4 × tol) from the chord of its
+    neighbours, which no line within tol of all three points can pass (so no straightened run contains it inside)."""
+    n = len(pts)
+    cuts = [0]
+    limit = HARD_CORNER_FACTOR * tol
+    for k in range(1, n - 1):
+        a, b, c = pts[k - 1], pts[k], pts[k + 1]
+        dx, dy = c[0] - a[0], c[1] - a[1]
+        length = math.hypot(dx, dy)
+        if length <= limit:
+            continue
+        if abs((b[0] - a[0]) * dy - (b[1] - a[1]) * dx) / length > limit:
+            cuts.append(k)
+    cuts.append(n - 1)
+    _ = closed
+    return cuts
+
+
 def _path_length(pts: list[Pt], lo: int, hi: int) -> float:
     return sum(dist(pts[k], pts[k + 1]) for k in range(lo, hi))
 
@@ -409,20 +432,22 @@ class RefitArcs:
     @staticmethod
     def _fits(pts: list[Pt], i: int, j: int, tol: float) -> bool:
         window = pts[i : j + 1]
-        fit = fit_circle(window)
-        if fit is None:
-            return False
-        c, _r, dev = fit
-        if dev > tol:
-            return False
-        signs = set()
+        signs = set()  # checked first: it is cheap and rejects most windows (corners that turn both ways)
         for k in range(1, len(window) - 1):
             ax, ay = window[k][0] - window[k - 1][0], window[k][1] - window[k - 1][1]
             bx, by = window[k + 1][0] - window[k][0], window[k + 1][1] - window[k][1]
             cr = ax * by - ay * bx
             if abs(cr) > 1e-15:
                 signs.add(cr > 0)
+                if len(signs) > 1:
+                    return False
         if len(signs) != 1:
+            return False
+        fit = fit_circle(window)
+        if fit is None:
+            return False
+        c, _r, dev = fit
+        if dev > tol:
             return False
         total = 0.0
         for k in range(len(window) - 1):
@@ -554,11 +579,6 @@ def components(segs: list[Segment], radius: float) -> list[list[int]]:
     """Groups of segments whose end points lie within ``radius`` of each other (union-find over a grid hash)."""
     grid = PointGrid(max(radius, 1e-6))
     owner: list[int] = []
-    for i, s in enumerate(segs):
-        grid.add(s.a)
-        owner.append(i)
-        grid.add(s.b)
-        owner.append(i)
     parent = list(range(len(segs)))
 
     def find(x: int) -> int:
@@ -567,11 +587,25 @@ def components(segs: list[Segment], radius: float) -> list[list[int]]:
             x = parent[x]
         return x
 
+    def union(x: int, y: int) -> None:
+        a, b = find(x), find(y)
+        if a != b:
+            parent[max(a, b)] = min(a, b)
+
+    first: dict[Pt, int] = {}  # identical end points are joined directly; only distinct points go through the grid
+    for i, s in enumerate(segs):
+        for p in (s.a, s.b):
+            seen = first.get(p)
+            if seen is None:
+                first[p] = i
+                grid.add(p)
+                owner.append(i)
+            else:
+                union(seen, i)
     for k, p in enumerate(grid.points):
         for j in grid.near(p, radius):
-            a, b = find(owner[k]), find(owner[j])
-            if a != b:
-                parent[max(a, b)] = min(a, b)
+            if j > k:
+                union(owner[k], owner[j])
     groups: dict[int, list[int]] = defaultdict(list)
     for i in range(len(segs)):
         groups[find(i)].append(i)

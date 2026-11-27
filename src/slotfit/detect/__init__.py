@@ -21,8 +21,15 @@ class Detection:
     measures: list[object] = field(default_factory=list)
 
 
-def detect(drawing: Drawing, project: Project, bodies: list[float] | None = None) -> Detection:
-    """Groups and features of a drawing (SPEC §5): measures → clusters → groups → detectors → links → mates → ids."""
+def detect(
+    drawing: Drawing,
+    project: Project,
+    bodies: list[float] | None = None,
+    relieved: set[tuple[str, int, int]] | None = None,
+) -> Detection:
+    """Groups and features of a drawing (SPEC §5): measures → clusters → groups → detectors → links → mates → ids.
+
+    ``relieved``: the corners (part, contour, vertex) where §4.4 found a relief (a confidence bonus, §5.7)."""
     from slotfit.detect.confidence import score
     from slotfit.detect.detectors import round_holes, run_detectors
     from slotfit.detect.ids import assign_ids
@@ -39,7 +46,7 @@ def detect(drawing: Drawing, project: Project, bodies: list[float] | None = None
     features.extend(link_positions(drawing, features, holes, est.groups, tol))
     assign_ids(drawing, features)
     find_mates(drawing, features)
-    score(drawing, features, est.groups, tol)
+    score(drawing, features, est.groups, tol, relieved)
     det = Detection(
         groups=est.groups,
         features=features,

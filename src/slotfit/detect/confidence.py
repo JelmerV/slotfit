@@ -44,7 +44,17 @@ def _square(ring: Ring, f: Feature) -> bool:
     return False
 
 
-def score(drawing: Drawing, features: list[Feature], groups: list[Group], tol: ResolvedTolerances) -> None:
+def score(
+    drawing: Drawing,
+    features: list[Feature],
+    groups: list[Group],
+    tol: ResolvedTolerances,
+    relieved: set[tuple[str, int, int]] | None = None,
+) -> None:
+    """Confidence and the enabled flag of every feature; ``relieved``: corners (part, contour, vertex) that had a relief
+    in the file (§4.4)."""
+    from slotfit.corners import feature_corners
+
     by_name = {g.name: g for g in groups}
     parts = {p.label: p for p in drawing.parts}
     for f in features:
@@ -77,6 +87,8 @@ def score(drawing: Drawing, features: list[Feature], groups: list[Group], tol: R
             c += LINK_BONUS
         if f.mates:
             c += MATE_BONUS
+        if relieved and any((f.part, f.contour, k) in relieved for k in feature_corners(f, part.contours[f.contour])):
+            c += RELIEF_BONUS
         walls = [ring.seg(k).length for k in (f.roles.walls or f.roles.connectors)]
         x0, y0, x1, y1 = part.bbox()
         small = min(x1 - x0, y1 - y0) < SMALL_PART * g.design
