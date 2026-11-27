@@ -28,6 +28,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"slotfit {__version__}")
     sub = parser.add_subparsers(dest="command")
 
+    p = sub.add_parser("gui", help="open the page in the browser (the default command)")
+    p.add_argument("file", nargs="?", default="", help="a design or a .slotfit.yaml to open")
+    p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--no-browser", action="store_true", help="do not open a browser window")
+
     sub.add_parser("formats", help="list the file formats and how each is read on this computer")
 
     p = sub.add_parser("inspect", help="print the repairs, parts, thickness estimate and features of a design")
@@ -375,13 +380,35 @@ def cmd_coupon(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_gui(args: argparse.Namespace) -> int:
+    from slotfit.gui import run_gui
+
+    if args.file and not Path(args.file).is_file():
+        raise UsageError(f"{args.file}: no such file")
+    run_gui(args.file, port=args.port, show=not args.no_browser)
+    return EXIT_OK
+
+
+COMMANDS = ("gui", "serve", "formats", "inspect", "fit", "new", "coupon")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv or (argv[0] not in COMMANDS and not argv[0].startswith("-")):
+        argv = ["gui", *argv]  # `slotfit` and `slotfit FILE` open the page
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:  # argparse exits 2 on bad usage, 0 on --help/--version
         return int(exc.code or 0)
-    commands = {"formats": cmd_formats, "inspect": cmd_inspect, "fit": cmd_fit, "new": cmd_new, "coupon": cmd_coupon}
+    commands = {
+        "gui": cmd_gui,
+        "formats": cmd_formats,
+        "inspect": cmd_inspect,
+        "fit": cmd_fit,
+        "new": cmd_new,
+        "coupon": cmd_coupon,
+    }
     try:
         if args.command in commands:
             return commands[args.command](args)

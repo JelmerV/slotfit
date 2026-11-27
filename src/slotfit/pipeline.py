@@ -21,6 +21,7 @@ from slotfit.importers.base import RawDrawing
 from slotfit.model import Drawing, Feature, Offer, Part, Problem, RepairRecord
 from slotfit.repair import RepairResult, repair
 from slotfit.settings import Group, Project
+from slotfit.workers import check_cancel
 
 
 @dataclass
@@ -125,16 +126,19 @@ def _analyse(data: bytes, name: str, project: Project, cache: SessionCache | Non
         hit = cache.stages.get(k_det)
         if isinstance(hit, Analysis):
             return _copy_analysis(hit)
+    check_cancel()
     raw = cache.stages.get(k_read) if cache is not None else None
     if not isinstance(raw, RawDrawing):
         raw = apply_units(read_file(data, name, import_options(project, cache)), project.units, project.scale)
         if cache is not None:
             cache.stages.put(k_read, raw)
+    check_cancel()
     rep = cache.stages.get(k_rep) if cache is not None else None
     if not isinstance(rep, RepairResult):
         rep = repair(raw, project)
         if cache is not None:
             cache.stages.put(k_rep, rep)
+    check_cancel()
     a = _detect_stage(raw, rep, name, project)
     if cache is not None:
         cache.stages.put(k_det, a)
@@ -416,6 +420,7 @@ def apply(analysis: Analysis, project: Project) -> Result:
         remembered.setdefault(label, []).append(((ci, k), r))
 
     def chunk(part: Part, moves: dict[int, ContourMoves], feats: list[Feature], blind: dict[str, float]) -> ChunkOutput:
+        check_cancel()  # a newer edit stops this run at the next chunk
         g = own_group(project, groups, part.label)
         target = g.target_or_design() if g is not None else 0.0
         checks = CheckSettings(
@@ -607,6 +612,7 @@ def export(result: Result, stem: str, fmt: str = "") -> dict[str, bytes]:
         opts = RenderOptions(
             original=result.analysis.drawing,
             problems=True,
+            feature_drawing=result.adjusted,
             reliefs_at=[(ap.key or f"{label}.corner", list(ap.segs)) for label, ap in result.reliefs],
         )
         out[f"{base}.compare.svg"] = render(result.drawing, result.features, result.problems, opts).encode("utf-8")

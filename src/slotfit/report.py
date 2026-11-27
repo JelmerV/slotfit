@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, cast
 
 from slotfit.exporters import collect_layers, legend
-from slotfit.model import DEPTH_KINDS, WIDTH_KINDS
+from slotfit.model import DEPTH_KINDS, WIDTH_KINDS, RepairRecord
 from slotfit.settings import CustomLayers, fmt_g
 
 if TYPE_CHECKING:
@@ -43,7 +43,7 @@ def analysis_report(a: Analysis) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _input_section(a: Analysis) -> list[str]:
+def _input_section(a: Analysis, repairs: Sequence[RepairRecord] | None = None) -> list[str]:
     out = ["## Input", ""]
     raw = a.raw
     if a.template:
@@ -68,8 +68,9 @@ def _input_section(a: Analysis) -> list[str]:
         f"{counts.get('pocket', 0) + counts.get('pocket_back', 0)} pockets, {len(a.drawing.loose)} loose chains"
     )
     out.append("")
-    if a.repairs:
-        out += ["## Repairs", ""] + [f"- {r.message}" for r in a.repairs] + [""]
+    records = list(a.repairs if repairs is None else repairs)
+    if records:
+        out += ["## Repairs", ""] + [f"- {r.message}" for r in records] + [""]
     if a.offers:
         out += ["## Offers", ""] + [f"- {o.message}" for o in a.offers] + [""]
     return out
@@ -108,7 +109,7 @@ def result_report(r: Result, names: CustomLayers) -> str:
     lines = [f"# slotfit — {a.name}", ""]
     if r.errors:
         lines += ["**This result has errors (see Problems); it was written anyway.**", ""]
-    lines += _input_section(a)
+    lines += _input_section(a, r.repairs)
     lines += ["## Thickness groups and settings", ""]
     for g in r.groups:
         target = g.target_or_design()

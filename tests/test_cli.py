@@ -162,4 +162,18 @@ def test_new_writes_a_template(tmp_path: Path) -> None:
 def test_version_and_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--version"]) == 0
     assert "slotfit" in capsys.readouterr().out
+    assert main(["--help"]) == 0
+
+
+def test_bare_slotfit_and_a_file_open_the_gui(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import slotfit.gui
+
+    calls: list[tuple[str, int, bool]] = []
+    monkeypatch.setattr(slotfit.gui, "run_gui", lambda file, port, show: calls.append((file, port, show)))
     assert main([]) == 0
+    design = tmp_path / "box.svg"
+    design.write_text("<svg/>")
+    assert main([str(design), "--no-browser", "--port", "9000"]) == 0
+    assert main(["gui", str(design)]) == 0
+    assert calls == [("", 8080, True), (str(design), 9000, False), (str(design), 8080, True)]
+    assert main(["gui", str(tmp_path / "missing.svg")]) == 2

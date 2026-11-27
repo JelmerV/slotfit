@@ -28,4 +28,8 @@ cli ─► pipeline ◄─ gui (NiceGUI page, viewer component, forms, Files)
 - **Spatial indexes** (`repair.graph.BoxGrid`, `PointGrid`, `NodeIndex`) serve chaining, kerf's self-intersection test
   and the checks; nothing compares all pairs.
 - **Processes**: the STEP topology pass and the converters run in a process pool (one worker for the CLI); the GUI runs
-  the other stages in a worker thread off the event loop.
+  the other stages in a worker thread off the event loop. A newer edit cancels the stale run through a context
+  variable (`workers.CANCEL`) checked at every stage and chunk boundary.
+- **GUI**: `gui/session.py` is a tab's state and actions (no NiceGUI, tested directly); `gui/page.py` shows it with the
+  generated forms and the viewer component (`gui/viewer.js`, pan/zoom, hover, click); all file access goes through
+  `files.Files` (local folder or session memory).

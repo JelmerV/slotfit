@@ -37,6 +37,14 @@ class Slider:
 
 
 @dataclass(frozen=True)
+class Radio:
+    """Render a ``Literal`` choice as inline radio buttons (one click instead of a dropdown)."""
+
+
+RADIO = Radio()
+
+
+@dataclass(frozen=True)
 class Choices:
     """A dropdown with a supplied list of options (for ``str`` fields)."""
 
@@ -64,6 +72,7 @@ class FieldSpec:
     advanced: bool = False
     options: tuple[Any, ...] = ()
     slider: Slider | None = None
+    radio: bool = False
     description: str = ""
     model: type[BaseModel] | None = None
     item_model: type[BaseModel] | None = None
@@ -113,7 +122,8 @@ def field_spec(name: str, info: FieldInfo) -> FieldSpec:
     }
     origin = get_origin(tp)
     if origin is Literal:
-        return FieldSpec(kind="choice", options=tuple(get_args(tp)), **common)
+        radio = any(isinstance(m, Radio) for m in meta)
+        return FieldSpec(kind="choice", options=tuple(get_args(tp)), radio=radio, **common)
     if origin in (list, typing.List):  # noqa: UP006
         (item,) = get_args(tp)
         if _is_model(item):

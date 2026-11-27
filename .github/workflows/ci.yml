@@ -27,7 +27,8 @@ jobs:
         run: uv run pytest
 
   full:
-    # 3.14 with the step extra, Inkscape, Xvfb and Ghostscript, where the environment-dependent tests run.
+    # 3.14 with the step extra, Inkscape, Xvfb and Ghostscript, where the environment-dependent tests run; the
+    # optional browser group (Playwright + Chromium) runs the one browser test of the GUI.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +36,9 @@ jobs:
       - name: System packages
         run: sudo apt-get update && sudo apt-get install -y inkscape ghostscript xvfb xauth
       - name: Install
-        run: uv sync --python 3.14 --extra step
+        run: uv sync --python 3.14 --extra step --group browser
+      - name: Chromium for Playwright
+        run: uv run playwright install --with-deps chromium
       - name: Ruff
         run: uv run ruff check .
       - name: Ruff format

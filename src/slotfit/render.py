@@ -57,6 +57,9 @@ class RenderOptions:
     reliefs_at: list[tuple[str, list[Segment]]] = field(default_factory=list)  # (corner id, relief segments)
     stroke: float = 0.25  # [mm] base stroke width
     legend: bool = True
+    feature_drawing: Drawing | None = None  # the contours feature roles index (before reliefs); default: drawing
+    tag: bool = False  # tag mode: every edge and concave corner is a clickable group
+    dimension_labels: dict[str, str] = field(default_factory=dict)  # feature id -> "3.00 → 4.00 mm"
 
 
 def _n(v: float) -> str:
@@ -79,7 +82,11 @@ def _path(segs: list[Segment], f: _Frame, closed: bool) -> str:
     if not segs:
         return ""
     out = [f"M {f.p(segs[0].a)}"]
+    last = segs[0].a
     for s in segs:
+        if abs(s.a[0] - last[0]) > 1e-9 or abs(s.a[1] - last[1]) > 1e-9:
+            out.append(f"M {f.p(s.a)}")
+        last = s.b
         if isinstance(s, Arc):
             r = _n(s.radius)
             large = 1 if abs(s.sweep) > 3.141592653589793 else 0
@@ -92,11 +99,41 @@ def _path(segs: list[Segment], f: _Frame, closed: bool) -> str:
     return " ".join(out)
 
 
+def to_view(
+    drawing: Drawing, original: Drawing | None, box: tuple[float, float, float, float]
+) -> tuple[float, float, float, float]:
+    """A model-space box (x0, y0, x1, y1) as (x, y, w, h) in the coordinates of ``render``'s SVG."""
+    segs = _all_segments(drawing) + (_all_segments(original) if original is not None else [])
+    f = _Frame(seg_bbox(segs) if segs else (0.0, 0.0, 100.0, 100.0))
+    x0, y0, x1, y1 = box
+    return (x0 - f.x0, f.y1 - y1, x1 - x0, y1 - y0)
+
+
 def _all_segments(d: Drawing) -> list[Segment]:
     segs: list[Segment] = [s for p in d.parts for c in p.contours for s in c.segs]
     segs += [s for chain in d.loose for s in chain.segs]
     segs += [s for pt in d.passthrough for s in pt.segs]
     return segs
+
+
+def _tag_layer(drawing: Drawing, f: _Frame, stroke: float) -> list[str]:
+    """Tag mode (§9.3): each edge a wide transparent hit area, each concave corner a small circle."""
+    from slotfit.corners import concave_corners
+
+    out = ['<g class="tag-edges" fill="none" stroke="#2563eb" stroke-opacity="0.08" stroke-width="2">']
+    for p in drawing.parts:
+        for ci, c in enumerate(p.contours):
+            for k, s in enumerate(c.segs):
+                out.append(f'<path class="edge" data-id="edge:{escape(p.label)}:{ci}:{k}" d="{_path([s], f, False)}"/>')
+    out.append("</g>")
+    out.append(f'<g class="tag-corners" fill="#ffffff" stroke="{RELIEF}" stroke-width="{_n(stroke)}">')
+    for p in drawing.parts:
+        for ci, c in enumerate(p.contours):
+            for k in concave_corners(c):
+                cx, cy = f.p(c.segs[k].b).split()
+                out.append(f'<circle class="corner" data-id="corner:{escape(p.label)}:{ci}:{k}" cx="{cx}" cy="{cy}" r="1"/>')
+    out.append("</g>")
+    return out
 
 
 def render(drawing: Drawing, features: list[Feature], problems: list[Problem], options: RenderOptions | None = None) -> str:
@@ -159,7 +196,7 @@ def render(drawing: Drawing, features: list[Feature], problems: list[Problem], o
                 out.append(f'<circle cx="{ex}" cy="{ey}" r="0.8" fill="{LOOSE}"/>')
         out.append("</g>")
     if o.features:
-        parts = {p.label: p for p in drawing.parts}
+        parts = {p.label: p for p in (o.feature_drawing or drawing).parts}
         out.append('<g class="features" fill="none">')
         for feat in features:
             part = parts.get(feat.part)
@@ -177,6 +214,21 @@ def render(drawing: Drawing, features: list[Feature], problems: list[Problem], o
                 f'stroke="{colour}" stroke-width="{width}"{dash_attr}><path d="{paths}"/></g>'
             )
         out.append("</g>")
+        if o.selected and o.selected in o.dimension_labels:
+            chosen = next((x for x in features if x.id == o.selected), None)
+            part = parts.get(chosen.part) if chosen is not None else None
+            if chosen is not None and part is not None and chosen.contour < len(part.contours):
+                c = part.contours[chosen.contour]
+                own = [c.segs[k] for k in chosen.roles.own() if k < len(c.segs)]
+                if own:
+                    x0, y0, x1, y1 = seg_bbox(own)
+                    tx, ty = f.p((x1 + 1.5, (y0 + y1) / 2)).split()
+                    out.append(
+                        f'<text class="dimension" x="{tx}" y="{ty}" font-size="3.5" fill="{OUTLINE}" stroke="#ffffff" '
+                        f'stroke-width="0.6" paint-order="stroke">{escape(o.dimension_labels[o.selected])}</text>'
+                    )
+    if o.tag:
+        out += _tag_layer(o.feature_drawing or drawing, f, o.stroke)
     if o.reliefs and o.reliefs_at:
         out.append(f'<g class="reliefs" fill="none" stroke="{RELIEF}" stroke-width="{_n(o.stroke * 2)}">')
         for cid, rsegs in o.reliefs_at:

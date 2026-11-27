@@ -5,7 +5,7 @@ The milestone checklist of SPEC §15, kept current so a new session can resume f
 ## Check the state
 
 ```bash
-uv sync --extra step                 # dev tools come with the default group
+uv sync --extra step --group browser # dev tools come with the default group; browser = Playwright
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
@@ -25,22 +25,25 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 9. Corner styles, matchers, auto; kerf; checks; part chunks and spatial indexes
 - [x] 10. Blind housings, captive nuts, `slotfit coupon`
 - [x] 11. Project files: save and load, `--project`, manual tags, corner overrides
-- [ ] 12. GUI
+- [x] 12. GUI
 - [ ] 13. Online mode; Dockerfile
 - [ ] 14. Finish: README, CHANGELOG, version 0.1.0, tag v0.1.0
 
 ## Next
 
-Milestone 12: the GUI (SPEC §9): NiceGUI page (`slotfit [gui] [FILE]`, `--port`, `--no-browser`), the server-rendered
-viewer component (render.py), the settings forms (forms/), the standard flow of §9.4 in ≤ 5 interactions, export
-byte-identical to CLI `fit`, Save project, tag mode, the Files interface (§10, `files.py`). Tests: GUI (User fixture:
-box sample + thickness 4 → finger edges read 3.00 → 4.00; tagging adds to the list; the standard flow ≤ 5 interactions
-and the same files as CLI fit; repairs, skipped features, links and problems of the messiness fixtures in the lists and
-the report; one Playwright test in the optional browser group: hover tooltip, click selects the row).
+Milestone 13: online mode — `slotfit serve --public` (required flag; `--host 0.0.0.0`, `--port`, `--max-upload 10` MB,
+`--session-ttl 3600` s, `--max-jobs 4`, `--job-timeout 10` s), the converter formats unavailable online, uploads and
+results only in the session (deleted when the tab closes or after the TTL), 100 000-segment limit, `/health` → `ok`,
+privacy note, "This session has ended — reload to start again"; `HostSettings` from environment variables (§11.5);
+the `Dockerfile` (python:3.14-slim, uv, the step extra and the libraries its wheel loads, non-root, `serve --public`).
+Tests: Online (upload over --max-upload and a design over 100 000 segments refused with a message; two sessions never
+see each other's files or results; a session's files gone after --session-ttl; a stage over --job-timeout stopped and
+reported; /health answers ok) and the Docker point of §16 (start `dockerd` if `docker info` fails; build, run, pass the
+standard flow through it; else the fallback of §16).
 
-Where things are: M9 `corners/`, `kerf.py`, `check.py`, chunk + stage cache in `pipeline.py`; M10 `adjust/blind.py`,
-nut re-cut in `adjust/moves.captive_nut_moves`, `coupon.py`; M11 `detect/manual.py` (tags by edge key, wired in
-`pipeline._detect_stage`), the sha256 warning in `pipeline.analyse`, `_unmatched_corners` in `pipeline.apply`.
+Where things are (M12): `gui/session.py` (state and actions, no NiceGUI), `gui/page.py` (the page), `gui/viewer.py` +
+`viewer.js` (pan/zoom component), `files.py` (LocalFiles, SessionFiles), `slotfit gui` in `cli.py`; tests
+`test_gui.py` (User simulation) and `test_gui_browser.py` (Playwright, `browser` marker).
 
 ## Half-finished
 

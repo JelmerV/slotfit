@@ -6,6 +6,7 @@ replaced on the next use; cancelling ends the worker processes.
 
 from __future__ import annotations
 
+import contextvars
 import multiprocessing
 import queue
 import threading
@@ -28,6 +29,19 @@ class WorkerCrashed(RuntimeError):
 
 class Cancelled(RuntimeError):
     """The job was cancelled."""
+
+
+# Set by a caller (the GUI's worker thread) for everything it runs: a job started without its own cancel event or
+# progress callback uses these, and the pipeline checks the event at every stage and chunk boundary.
+CANCEL: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar("slotfit_cancel", default=None)
+PROGRESS: contextvars.ContextVar[Callable[[str], None] | None] = contextvars.ContextVar("slotfit_progress", default=None)
+
+
+def check_cancel() -> None:
+    """Raise Cancelled when the current run was cancelled (a stage or chunk boundary)."""
+    event = CANCEL.get()
+    if event is not None and event.is_set():
+        raise Cancelled("cancelled")
 
 
 def configure(max_workers: int) -> None:
@@ -71,6 +85,8 @@ def run(
     timeout: float | None = None,
 ) -> Any:
     """Run ``fn(*args, progress_queue)`` in the pool; forward progress strings; raise WorkerCrashed or Cancelled."""
+    progress = progress if progress is not None else PROGRESS.get()
+    cancel = cancel if cancel is not None else CANCEL.get()
     q = _progress_queue() if progress is not None else None
     try:
         future: Future[Any] = _get_pool().submit(fn, *args, q)

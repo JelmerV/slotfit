@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
-from slotfit.forms.fields import ADVANCED, SHORT_FORM
+from slotfit.forms.fields import ADVANCED, RADIO, SHORT_FORM
 
 FORMAT_KEY = "slotfit"
 FORMAT_VERSION = 1
@@ -316,7 +316,7 @@ class PartSheet(Model):
 
 
 class Machine(Model):
-    process: Process = "laser"
+    process: Annotated[Process, RADIO] = "laser"
     tool_diameter: float = Field(6.0, gt=0, description="Router cutter diameter [mm]")
     relief_extra: Annotated[float, ADVANCED] = Field(0.05, ge=0, description="Added to the relief radius [mm]")
     material: Annotated[Literal["wood", "acrylic", "metal", "other"], ADVANCED] = "wood"

@@ -8,10 +8,11 @@ error on the field it belongs to and calls nothing.
 from __future__ import annotations
 
 import contextlib
+import inspect
 from collections.abc import Callable
 from typing import Any
 
-from nicegui import app, ui
+from nicegui import app, background_tasks, ui
 from nicegui.elements.mixins.validation_element import ValidationElement
 from pydantic import BaseModel, ValidationError
 
@@ -60,6 +61,7 @@ class SettingsPanel:
         debounce: float = DEBOUNCE_S,
         name: str = "settings",
         show_advanced_switch: bool = True,
+        shown_when: dict[str, Callable[[dict[str, Any]], bool]] | None = None,
     ) -> None:
         self.model_type = type(model)
         self.model = model
@@ -71,6 +73,8 @@ class SettingsPanel:
         self.widgets: dict[str, ui.element] = {}
         self.errors: dict[str, str] = {}
         self.advanced_rows: list[ui.element] = []
+        self.rows: dict[str, ui.element] = {}
+        self.shown_when = shown_when or {}  # top-level field -> predicate on the current values (e.g. router only)
         self._timer: ui.timer | None = None
         self._open_fallback: dict[str, bool] = {}
         self.container = ui.column().classes("w-full gap-1")
@@ -94,6 +98,7 @@ class SettingsPanel:
         for spec in describe(model_type):
             path = (*prefix, spec.name)
             row = ui.row().classes("w-full items-center gap-2 no-wrap")
+            self.rows[path_name(path)] = row
             if spec.advanced or advanced_parent:
                 self.advanced_rows.append(row)
             with row:
@@ -138,6 +143,11 @@ class SettingsPanel:
                 )
                 if spec.unit:
                     widget.props(f'suffix="{spec.unit}"')
+        elif spec.kind == "choice" and spec.radio:
+            ui.label(label).classes("text-sm text-gray-600")
+            widget = ui.radio(list(spec.options), value=value, on_change=lambda e, p=path: self.edit(p, e.value)).props(
+                "inline"
+            )
         elif spec.kind == "choice":
             widget = ui.select(list(spec.options), label=label, value=value, on_change=lambda e, p=path: self.edit(p, e.value))
         elif spec.kind in ("str", "short"):
@@ -195,6 +205,14 @@ class SettingsPanel:
     def _show_advanced(self, show: bool) -> None:
         for row in self.advanced_rows:
             row.set_visibility(show)
+        self._apply_conditions()
+
+    def _apply_conditions(self) -> None:
+        advanced = bool(self.advanced_switch.value) if hasattr(self, "advanced_switch") else False
+        for name, shown in self.shown_when.items():
+            row = self.rows.get(name)
+            if row is not None:
+                row.set_visibility(bool(shown(self.values)) and (advanced or row not in self.advanced_rows))
 
     # ----------------------------------------------------------------------------------------------------------------
     def _edit_scalars(self, path: Path, text: str, item: type) -> None:
@@ -210,7 +228,9 @@ class SettingsPanel:
         if self.read_only:
             return False
         _set(self.values, path, value)
-        return self._validate()
+        ok = self._validate()
+        self._apply_conditions()
+        return ok
 
     def add_item(self, path: Path, spec: FieldSpec) -> None:
         assert spec.item_model is not None
@@ -267,7 +287,7 @@ class SettingsPanel:
         if self.on_change is None:
             return
         if self.debounce <= 0:
-            self.on_change(self.model)
+            self._fire()
             return
         if self._timer is not None:
             self._timer.cancel()
@@ -277,7 +297,9 @@ class SettingsPanel:
     def _fire(self) -> None:
         self._timer = None
         if self.on_change is not None:
-            self.on_change(self.model)
+            result = self.on_change(self.model)
+            if inspect.isawaitable(result):  # an async handler runs as a background task
+                background_tasks.create(result, name=f"{self.name} change")
 
     def set_model(self, model: BaseModel) -> None:
         """Replace the model shown (e.g. after a project is loaded) without calling ``on_change``."""
