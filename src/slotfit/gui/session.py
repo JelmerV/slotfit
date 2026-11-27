@@ -3,6 +3,7 @@ clicks, so everything the page does can be tested without a browser."""
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import threading
 from dataclasses import dataclass, field
@@ -24,7 +25,7 @@ from slotfit.settings import (
     fmt_g,
     load_project,
 )
-from slotfit.workers import CANCEL, PROGRESS, Cancelled
+from slotfit.workers import CANCEL, JOB_TIMEOUT, PROGRESS, Cancelled, JobTimeout, begin_run
 
 SAMPLES = {"box": "box-3mm.svg", "egg_crate": "egg-crate-3mm.dxf"}
 KIND_LABELS = {
@@ -57,6 +58,7 @@ class Session:
     files: Files
     public: bool = False
     max_segments: int = 0  # online: designs over this are refused (0 = no limit)
+    job_timeout: float = 0.0  # online: a step over this is stopped and reported [s] (0 = no limit)
     cache: SessionCache = field(default_factory=SessionCache)
     project: Project = field(default_factory=Project)
     name: str = ""
@@ -129,6 +131,21 @@ class Session:
         self.offered_project = ""
         self._reset()
 
+    def clear(self) -> None:
+        """The end of a session: its files, caches and results are deleted."""
+        self.cancel.set()
+        self.files_clear()
+        self.cache.clear()
+        self.name, self.data = "", b""
+        self.project = Project()
+        self.offered_project = ""
+        self._reset()
+
+    def files_clear(self) -> None:
+        clear = getattr(self.files, "clear", None)
+        if callable(clear):
+            clear()
+
     def _reset(self) -> None:
         self.analysis, self.result = None, None
         self.selected, self.tag_edges, self.error = "", [], ""
@@ -154,20 +171,31 @@ class Session:
     def compute(
         self, analysis: bool, project: Project | None = None, cancel: threading.Event | None = None, generation: int = 0
     ) -> bool:
-        """Analyse (when asked or needed) and apply; False when a newer run cancelled or replaced this one."""
-        project = (project or self.project).model_copy(deep=True)
+        """Analyse (when asked or needed) and apply; False when a newer run cancelled or replaced this one. Runs in a
+        copy of the caller's context, so its cancel event, step clock and limits never leak into the thread."""
         if cancel is None:
             cancel, generation = self.start()
+        return contextvars.copy_context().run(self._compute, analysis, project, cancel, generation)
+
+    def _compute(self, analysis: bool, project: Project | None, cancel: threading.Event, generation: int) -> bool:
+        project = (project or self.project).model_copy(deep=True)
+        begin_run()
         CANCEL.set(cancel)
         PROGRESS.set(self._set_progress)
+        JOB_TIMEOUT.set(self.job_timeout)
         try:
             a = self.analysis
             if analysis or a is None:
-                a = analyse_template(project) if project.source.template else analyse(self.data, self.name, project, self.cache)
+                if project.source.template:
+                    a = analyse_template(project)
+                else:
+                    a = analyse(self.data, self.name, project, self.cache, public=self.public)
                 count = a.drawing.segment_count()
                 if self.max_segments and count > self.max_segments:
                     raise ValueError(f"this design has {count} segments; at most {self.max_segments} are accepted here")
-            r = apply(a, project)
+            r = apply(a, project, self.cache)
+        except JobTimeout:
+            raise
         except Cancelled:
             return False
         finally:

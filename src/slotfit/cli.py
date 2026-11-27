@@ -33,6 +33,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--port", type=int, default=8080)
     p.add_argument("--no-browser", action="store_true", help="do not open a browser window")
 
+    p = sub.add_parser("serve", help="the online mode (needs --public)")
+    p.add_argument("--public", action="store_true", help="required: serve visitors over the network")
+    p.add_argument("--host", default="0.0.0.0")
+    p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--max-upload", type=float, default=10.0, help="[MB]")
+    p.add_argument("--session-ttl", type=float, default=3600.0, help="[s]")
+    p.add_argument("--max-jobs", type=int, default=4)
+    p.add_argument("--job-timeout", type=float, default=10.0, help="[s]")
+
     sub.add_parser("formats", help="list the file formats and how each is read on this computer")
 
     p = sub.add_parser("inspect", help="print the repairs, parts, thickness estimate and features of a design")
@@ -389,6 +398,28 @@ def cmd_gui(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    from slotfit.gui.server import run_server
+    from slotfit.host import HostSettings
+
+    if not args.public:
+        raise UsageError("serve: --public is required (the online mode serves visitors; for yourself run `slotfit`)")
+    try:
+        host = HostSettings.from_env(
+            public=True,
+            host=args.host,
+            port=args.port,
+            max_upload=args.max_upload,
+            session_ttl=args.session_ttl,
+            max_jobs=args.max_jobs,
+            job_timeout=args.job_timeout,
+        )
+    except ValidationError as exc:
+        raise _settings_error("serve", exc) from exc
+    run_server(host)
+    return EXIT_OK
+
+
 COMMANDS = ("gui", "serve", "formats", "inspect", "fit", "new", "coupon")
 
 
@@ -403,6 +434,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return int(exc.code or 0)
     commands = {
         "gui": cmd_gui,
+        "serve": cmd_serve,
         "formats": cmd_formats,
         "inspect": cmd_inspect,
         "fit": cmd_fit,

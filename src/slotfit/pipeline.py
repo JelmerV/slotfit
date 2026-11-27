@@ -21,7 +21,7 @@ from slotfit.importers.base import RawDrawing
 from slotfit.model import Drawing, Feature, Offer, Part, Problem, RepairRecord
 from slotfit.repair import RepairResult, repair
 from slotfit.settings import Group, Project
-from slotfit.workers import check_cancel
+from slotfit.workers import check_cancel, stage
 
 
 @dataclass
@@ -46,8 +46,9 @@ class Analysis:
     reliefs: dict[CornerId, Remembered] = field(default_factory=dict)  # reliefs found in the file (§4.4)
 
 
-def import_options(project: Project, cache: SessionCache | None = None) -> ImportOptions:
+def import_options(project: Project, cache: SessionCache | None = None, public: bool = False) -> ImportOptions:
     return ImportOptions(
+        public=public,
         page=project.import_.page,
         curve_tolerance=project.tolerances.curve_tolerance,
         flat_angle=project.import_.flat_angle,
@@ -103,9 +104,10 @@ def stage_keys(data: bytes, name: str, project: Project) -> tuple[str, str, str]
     return read, rep, det
 
 
-def analyse(data: bytes, name: str, project: Project, cache: SessionCache | None = None) -> Analysis:
-    """Read, repair and detect a design file. With a session cache, a stage re-runs only when its inputs changed."""
-    a = _analyse(data, name, project, cache)
+def analyse(data: bytes, name: str, project: Project, cache: SessionCache | None = None, public: bool = False) -> Analysis:
+    """Read, repair and detect a design file. With a session cache, a stage re-runs only when its inputs changed.
+    ``public``: the online server (converter formats unavailable)."""
+    a = _analyse(data, name, project, cache, public)
     digest = hashlib.sha256(data).hexdigest()
     if project.source.sha256 and project.source.sha256 != digest:
         a.problems = [
@@ -120,26 +122,27 @@ def analyse(data: bytes, name: str, project: Project, cache: SessionCache | None
     return a
 
 
-def _analyse(data: bytes, name: str, project: Project, cache: SessionCache | None) -> Analysis:
+def _analyse(data: bytes, name: str, project: Project, cache: SessionCache | None, public: bool) -> Analysis:
     k_read, k_rep, k_det = stage_keys(data, name, project)
     if cache is not None:
         hit = cache.stages.get(k_det)
         if isinstance(hit, Analysis):
             return _copy_analysis(hit)
-    check_cancel()
+    stage("read")
     raw = cache.stages.get(k_read) if cache is not None else None
     if not isinstance(raw, RawDrawing):
-        raw = apply_units(read_file(data, name, import_options(project, cache)), project.units, project.scale)
+        raw = apply_units(read_file(data, name, import_options(project, cache, public)), project.units, project.scale)
         if cache is not None:
             cache.stages.put(k_read, raw)
-    check_cancel()
+    stage("repair")
     rep = cache.stages.get(k_rep) if cache is not None else None
     if not isinstance(rep, RepairResult):
         rep = repair(raw, project)
         if cache is not None:
             cache.stages.put(k_rep, rep)
-    check_cancel()
+    stage("detect")
     a = _detect_stage(raw, rep, name, project)
+    check_cancel()
     if cache is not None:
         cache.stages.put(k_det, a)
         return _copy_analysis(a)
@@ -387,9 +390,17 @@ _CHUNKS: OrderedDict[str, ChunkOutput] = OrderedDict()
 CHUNK_CACHE_SIZE = 8192
 
 
-def cached_chunk(inp: ChunkInput) -> ChunkOutput:
-    """``run_chunk`` cached by the digest of its input, so an edit re-runs only the chunks whose input changed."""
+def cached_chunk(inp: ChunkInput, cache: SessionCache | None = None) -> ChunkOutput:
+    """``run_chunk`` cached by the digest of its input, so an edit re-runs only the chunks whose input changed. With a
+    session cache the chunks are kept there (online, nothing is shared between sessions)."""
     key = inp.digest()
+    if cache is not None:
+        found = cache.chunks.get(key)
+        if isinstance(found, ChunkOutput):
+            return found
+        out = run_chunk(inp)
+        cache.chunks.put(key, out)
+        return out
     hit = _CHUNKS.get(key)
     if hit is not None:
         _CHUNKS.move_to_end(key)
@@ -401,7 +412,7 @@ def cached_chunk(inp: ChunkInput) -> ChunkOutput:
     return out
 
 
-def apply(analysis: Analysis, project: Project) -> Result:
+def apply(analysis: Analysis, project: Project, cache: SessionCache | None = None) -> Result:
     """Adjust the analysed design to the project's groups, machine and overrides, then relieve corners, compensate
     kerf and check (SPEC §6, §7), part by part."""
     from slotfit.adjust import adjust, effective_groups, own_group
@@ -420,7 +431,7 @@ def apply(analysis: Analysis, project: Project) -> Result:
         remembered.setdefault(label, []).append(((ci, k), r))
 
     def chunk(part: Part, moves: dict[int, ContourMoves], feats: list[Feature], blind: dict[str, float]) -> ChunkOutput:
-        check_cancel()  # a newer edit stops this run at the next chunk
+        check_cancel()  # a newer edit (or the online step limit) stops this run at the next chunk
         g = own_group(project, groups, part.label)
         target = g.target_or_design() if g is not None else 0.0
         checks = CheckSettings(
@@ -442,9 +453,11 @@ def apply(analysis: Analysis, project: Project) -> Result:
             checks=checks,
             blind=tuple(sorted(blind.items())),
         )
-        return cached_chunk(inp)
+        return cached_chunk(inp, cache)
 
+    stage("apply")
     adj = adjust(analysis.drawing, analysis.features, analysis.groups, project, run_chunk=chunk)
+    check_cancel()
     problems = list(analysis.problems) + adj.problems + _unmatched_corners(analysis.drawing, overrides)
     reliefs: list[tuple[str, Applied]] = []
     lobes: dict[str, float] = {}

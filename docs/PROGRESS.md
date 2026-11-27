@@ -26,24 +26,26 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 10. Blind housings, captive nuts, `slotfit coupon`
 - [x] 11. Project files: save and load, `--project`, manual tags, corner overrides
 - [x] 12. GUI
-- [ ] 13. Online mode; Dockerfile
+- [x] 13. Online mode; Dockerfile
 - [ ] 14. Finish: README, CHANGELOG, version 0.1.0, tag v0.1.0
 
 ## Next
 
-Milestone 13: online mode — `slotfit serve --public` (required flag; `--host 0.0.0.0`, `--port`, `--max-upload 10` MB,
-`--session-ttl 3600` s, `--max-jobs 4`, `--job-timeout 10` s), the converter formats unavailable online, uploads and
-results only in the session (deleted when the tab closes or after the TTL), 100 000-segment limit, `/health` → `ok`,
-privacy note, "This session has ended — reload to start again"; `HostSettings` from environment variables (§11.5);
-the `Dockerfile` (python:3.14-slim, uv, the step extra and the libraries its wheel loads, non-root, `serve --public`).
-Tests: Online (upload over --max-upload and a design over 100 000 segments refused with a message; two sessions never
-see each other's files or results; a session's files gone after --session-ttl; a stage over --job-timeout stopped and
-reported; /health answers ok) and the Docker point of §16 (start `dockerd` if `docker info` fails; build, run, pass the
-standard flow through it; else the fallback of §16).
+Milestone 14 (finish): README replacing the stub (what it is, install with `uv` only, the optional converter
+programs, deployment incl. the one-instance paragraph and Docker, quickstart GUI and CLI, Playwright screenshots of a
+sample, safety and privacy notes, how to add corpus files), `CHANGELOG.md`, version 0.1.0 in `pyproject.toml` (and
+`slotfit.__version__`), git tag `v0.1.0`, screenshots in `docs/img/screenshots/`. Then the final verification of
+PROMPT.md: every CLI command of §2.1 on both samples and each template with exit codes and a byte-identical second
+run; the GUI standard flow in Playwright with screenshots looked at; a CI-core-like run (fresh venv without the step
+extra, Inkscape/Ghostscript/dwg2dxf hidden from PATH); §16 point by point; the final report.
 
-Where things are (M12): `gui/session.py` (state and actions, no NiceGUI), `gui/page.py` (the page), `gui/viewer.py` +
-`viewer.js` (pan/zoom component), `files.py` (LocalFiles, SessionFiles), `slotfit gui` in `cli.py`; tests
-`test_gui.py` (User simulation) and `test_gui_browser.py` (Playwright, `browser` marker).
+Docker status: see DECISIONS [M13] (deb.debian.org blocked here: full image not built; a variant without the apt step
+passed the standard flow). To retry: `nohup dockerd &`, then `docker build --network host --secret
+id=ca,src=/root/.ccr/ca-bundle.crt --build-arg HTTPS_PROXY=$HTTPS_PROXY --build-arg
+BASE=mirror.gcr.io/library/python:3.14-slim -t slotfit .`
+
+Where things are (M13): `host.py` (HostSettings), `gui/server.py` (serve, /health, public config), `Dockerfile`,
+`.dockerignore`; tests `test_online.py`.
 
 ## Half-finished
 

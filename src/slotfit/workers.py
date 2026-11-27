@@ -10,6 +10,7 @@ import contextvars
 import multiprocessing
 import queue
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
@@ -37,11 +38,35 @@ CANCEL: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar(
 PROGRESS: contextvars.ContextVar[Callable[[str], None] | None] = contextvars.ContextVar("slotfit_progress", default=None)
 
 
+JOB_TIMEOUT: contextvars.ContextVar[float] = contextvars.ContextVar("slotfit_job_timeout", default=0.0)
+_STAGE: contextvars.ContextVar[tuple[str, float] | None] = contextvars.ContextVar("slotfit_stage", default=None)
+
+
+class JobTimeout(Cancelled):
+    """A step took longer than the online server's --job-timeout and was stopped at its next boundary."""
+
+
 def check_cancel() -> None:
-    """Raise Cancelled when the current run was cancelled (a stage or chunk boundary)."""
+    """Raise Cancelled when the current run was cancelled, JobTimeout when its step ran over (a stage or chunk
+    boundary)."""
     event = CANCEL.get()
     if event is not None and event.is_set():
         raise Cancelled("cancelled")
+    limit = JOB_TIMEOUT.get()
+    current = _STAGE.get()
+    if limit > 0 and current is not None and time.monotonic() - current[1] > limit:
+        raise JobTimeout(f"the {current[0]} step took longer than {limit:g} s and was stopped")
+
+
+def begin_run() -> None:
+    """A new run in this thread: no step is under way (worker threads are reused, and so is their context)."""
+    _STAGE.set(None)
+
+
+def stage(name: str) -> None:
+    """A new step begins (after checking the one before it)."""
+    check_cancel()
+    _STAGE.set((name, time.monotonic()))
 
 
 def configure(max_workers: int) -> None:
@@ -87,6 +112,9 @@ def run(
     """Run ``fn(*args, progress_queue)`` in the pool; forward progress strings; raise WorkerCrashed or Cancelled."""
     progress = progress if progress is not None else PROGRESS.get()
     cancel = cancel if cancel is not None else CANCEL.get()
+    online_limit = JOB_TIMEOUT.get()
+    if online_limit > 0:  # online, a job in the pool is a step too: it is ended when it runs over
+        timeout = online_limit if timeout is None else min(timeout, online_limit)
     q = _progress_queue() if progress is not None else None
     try:
         future: Future[Any] = _get_pool().submit(fn, *args, q)
@@ -112,6 +140,8 @@ def run(
                 raise Cancelled("cancelled") from None
             if timeout is not None and waited >= timeout:
                 shutdown()
+                if online_limit > 0:
+                    raise JobTimeout(f"the job took longer than {timeout:g} s and was stopped") from None
                 raise TimeoutError(f"the job took longer than {timeout:g} s") from None
 
 

@@ -33,3 +33,6 @@ cli ─► pipeline ◄─ gui (NiceGUI page, viewer component, forms, Files)
 - **GUI**: `gui/session.py` is a tab's state and actions (no NiceGUI, tested directly); `gui/page.py` shows it with the
   generated forms and the viewer component (`gui/viewer.js`, pan/zoom, hover, click); all file access goes through
   `files.Files` (local folder or session memory).
+- **Online** (`slotfit serve --public`, `gui/server.py`): the same page with `SessionFiles` (uploads and downloads
+  only), the session's own caches, limits from `host.HostSettings` (upload size, segments, step timeout, jobs, TTL),
+  no converter programs, and `/health`. The `Dockerfile` ships it as a non-root image.

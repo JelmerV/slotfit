@@ -6,6 +6,7 @@ worker thread), stale runs are cancelled at their next stage or chunk, and only 
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import io
 import zipfile
@@ -59,33 +60,71 @@ class GuiConfig:
     max_segments: int = 0
     max_upload: int = 0  # [bytes] 0 = no limit
     open_path: str = ""  # local: a design or project file to open when the page loads
+    session_ttl: float = 0.0  # [s] online: the session's files and results are deleted after this (0 = never)
+    job_timeout: float = 0.0  # [s] online: a step over this is stopped and reported (0 = no limit)
+    max_jobs: int = 0  # pipeline runs at once across all tabs; more wait in a queue (0 = no limit)
     on_session: Callable[[Session], Any] | None = None  # tests and the online server keep a handle
+    on_page: Callable[[Page], Any] | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+
+
+SESSION_ENDED = "This session has ended — reload to start again"
+_queue: dict[int, asyncio.Semaphore] = {}  # max_jobs -> the server's queue (one event loop per server)
+
+
+def job_queue(max_jobs: int) -> asyncio.Semaphore | None:
+    if max_jobs <= 0:
+        return None
+    if max_jobs not in _queue:
+        _queue[max_jobs] = asyncio.Semaphore(max_jobs)
+    return _queue[max_jobs]
 
 
 class Page:
     def __init__(self, config: GuiConfig) -> None:
         self.config = config
-        self.session = Session(config.files(), public=config.public, max_segments=config.max_segments)
+        self.session = Session(
+            config.files(), public=config.public, max_segments=config.max_segments, job_timeout=config.job_timeout
+        )
         if config.on_session is not None:
             config.on_session(self.session)
         self.busy_count = 0
+        self.ended = False
         self.timers: dict[str, ui.timer] = {}
         self.feature_panel: SettingsPanel | None = None
         self.build()
+        if config.on_page is not None:
+            config.on_page(self)
         if config.open_path:
             ui.timer(0.01, lambda: self.open_path(config.open_path), once=True)
+        if config.session_ttl > 0:
+            ui.timer(config.session_ttl, self.end_session, once=True)
+        ui.context.client.on_delete(self.session.clear)  # the tab closed: its files and results go with it
 
     # ----------------------------------------------------------------------------------------------------------------
     # Layout
 
+    def end_session(self) -> None:
+        """After --session-ttl: delete the session's files and results and say so."""
+        self.ended = True
+        self.session.clear()
+        self.header.set_visibility(False)
+        self.root.clear()
+        with self.root:
+            ui.label(SESSION_ENDED).classes("text-xl m-8").mark("ended")
+
     def build(self) -> None:
         ui.add_css(VIEWER_CSS)
+        # a tab whose server restarted: NiceGUI's connection popup says the session ended (nothing was stored)
+        ui.add_head_html(
+            "<script>window.addEventListener('load', () => { const s = document.querySelector('#popup span');"
+            f" if (s) s.textContent = {SESSION_ENDED!r}; }});</script>"
+        )
         ui.keyboard(on_key=self.on_key, ignore=["input", "select", "button", "textarea"])
         self._dialogs()
-        with ui.header().classes("items-center gap-2 bg-slate-800 py-1"):
+        with ui.header().classes("items-center gap-2 bg-slate-800 py-1") as self.header:
             ui.label("slotfit").classes("text-lg font-bold")
-            self.file_label = ui.label("").classes("text-sm text-slate-300 grow")
+            self.file_label = ui.label("").classes("text-sm text-slate-300 grow").mark("file-name")
             ui.button("Open", icon="folder_open", on_click=self.open_dialog.open).props("flat color=white").mark("open")
             ui.button("New from template", icon="add_box", on_click=self.template_dialog.open).props("flat color=white").mark(
                 "new"
@@ -93,7 +132,8 @@ class Page:
             ui.button("Save project", icon="save", on_click=self.save_project).props("flat color=white").mark("save")
             ui.button("Coupon", icon="straighten", on_click=self.coupon_dialog.open).props("flat color=white").mark("coupon")
             ui.button("Export", icon="download", on_click=self.open_export).props("color=orange").mark("export")
-        with ui.row().classes("w-full no-wrap gap-0").style("height: calc(100vh - 56px)"):
+        self.root = ui.column().classes("w-full gap-0")
+        with self.root, ui.row().classes("w-full no-wrap gap-0").style("height: calc(100vh - 56px)"):
             with ui.column().classes("w-96 shrink-0 h-full overflow-auto p-2 gap-2 bg-slate-50"):
                 self.steps_area = ui.column().classes("w-full gap-2")
                 self.feature_area = ui.column().classes("w-full")
@@ -433,13 +473,25 @@ class Page:
     # Running the pipeline
 
     async def recompute(self, project: Project, analysis: bool | None = None) -> None:
+        with self.header:  # notifications and refreshes belong to this page, whoever called
+            await self._recompute(project, analysis)
+
+    async def _recompute(self, project: Project, analysis: bool | None) -> None:
         s = self.session
         need = s.needs_analysis(s.project, project) if analysis is None else analysis
         s.project = project
         cancel, generation = s.start()
         self.busy(True)
+        queue = job_queue(self.config.max_jobs)
         try:
-            await run.io_bound(s.compute, need, project, cancel, generation)
+            if queue is not None and queue.locked():
+                ui.notify("The server is busy: your job waits for a free worker.")
+            if queue is not None:
+                async with queue:
+                    if generation == s.generation:
+                        await run.io_bound(s.compute, need, project, cancel, generation)
+            else:
+                await run.io_bound(s.compute, need, project, cancel, generation)
         except (SettingsError, ValueError, OSError, RuntimeError) as exc:
             if generation == s.generation:
                 s.error = str(exc)
@@ -450,7 +502,7 @@ class Page:
                 ui.notify(s.error, type="negative", multi_line=True)
         finally:
             self.busy(False)
-            if generation == s.generation:
+            if generation == s.generation and not self.ended:
                 self.refresh(need)
 
     def debounced(self, key: str, action: Callable[[], Any]) -> None:
@@ -521,8 +573,21 @@ class Page:
         await self.recompute(s.project, True)
 
     async def on_upload(self, e: events.UploadEventArguments) -> None:
-        name = e.file.name
-        data = await e.file.read()
+        await self.receive_upload(e.file.name, await e.file.read())
+
+    async def receive_upload(self, name: str, data: bytes) -> None:
+        """Every upload ends here: the size limit is checked on the server, whatever the browser did."""
+        with self.header:  # this page's context, whoever called
+            await self._receive(name, data)
+
+    async def _receive(self, name: str, data: bytes) -> None:
+        limit = self.config.max_upload
+        if limit and len(data) > limit:
+            mb = limit / (1024 * 1024)
+            self.session.error = f"{name} is larger than the {mb:g} MB this server accepts"
+            ui.notify(self.session.error, type="negative")
+            self.status.text = self.session.error
+            return
         files = self.session.files
         if isinstance(files, SessionFiles):
             files.uploads[name] = data
