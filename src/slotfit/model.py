@@ -39,6 +39,13 @@ class Roles(Record):
     screw: list[int] = Field(default_factory=list)
     rigid: list[int] = Field(default_factory=list)
 
+    def own(self) -> list[int]:
+        """The feature's own segments (without the mouth, which is the edge it opens onto)."""
+        out: set[int] = set()
+        for name in ("walls", "bottom", "outer", "inner", "connectors", "nut", "screw", "rigid"):
+            out.update(getattr(self, name))
+        return sorted(out)
+
     def all(self) -> list[int]:
         out: set[int] = set()
         for name in ("walls", "bottom", "mouth", "outer", "inner", "connectors", "nut", "screw", "rigid"):

@@ -11,26 +11,36 @@ from slotfit.model import Drawing
 CELL = 1.0  # [mm] grid hash cell
 
 
-def _cells(p: Pt) -> list[tuple[int, int]]:
+def _cells(p: Pt, tol: float = 0.0) -> list[tuple[int, int]]:
     cx, cy = math.floor(p[0] / CELL), math.floor(p[1] / CELL)
-    return [(cx + dx, cy + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+    r = 1 + math.ceil(tol / CELL)
+    return [(cx + dx, cy + dy) for dx in range(-r, r + 1) for dy in range(-r, r + 1)]
 
 
-def same_segment(s: Segment, t: Segment, tol: float) -> bool:
+def _d(p: Pt, q: Pt, per_coordinate: bool) -> float:
+    if per_coordinate:
+        return max(abs(p[0] - q[0]), abs(p[1] - q[1]))
+    return math.dist(p, q)
+
+
+def same_segment(s: Segment, t: Segment, tol: float, per_coordinate: bool = False) -> bool:
     if type(s) is not type(t):
         return False
-    forward = math.dist(s.a, t.a) <= tol and math.dist(s.b, t.b) <= tol
-    backward = math.dist(s.a, t.b) <= tol and math.dist(s.b, t.a) <= tol
+    forward = _d(s.a, t.a, per_coordinate) <= tol and _d(s.b, t.b, per_coordinate) <= tol
+    backward = _d(s.a, t.b, per_coordinate) <= tol and _d(s.b, t.a, per_coordinate) <= tol
     if isinstance(s, Line):
         return forward or backward
     assert isinstance(t, Arc)
-    if math.dist(s.c, t.c) > tol:
+    if _d(s.c, t.c, per_coordinate) > tol:
         return False
     return (forward and s.ccw == t.ccw) or (backward and s.ccw != t.ccw)
 
 
-def unmatched(a: list[Segment], b: list[Segment], tol: float) -> tuple[list[Segment], list[Segment]]:
-    """Segments of a without a partner in b and of b without a partner in a (one-to-one, within tol)."""
+def unmatched(
+    a: list[Segment], b: list[Segment], tol: float, per_coordinate: bool = False
+) -> tuple[list[Segment], list[Segment]]:
+    """Segments of a without a partner in b and of b without a partner in a (one-to-one, within tol; with
+    ``per_coordinate`` each coordinate within tol)."""
     index: dict[tuple[int, int], list[int]] = defaultdict(list)
     for i, t in enumerate(b):
         index[(math.floor(t.a[0] / CELL), math.floor(t.a[1] / CELL))].append(i)
@@ -39,9 +49,9 @@ def unmatched(a: list[Segment], b: list[Segment], tol: float) -> tuple[list[Segm
     missing: list[Segment] = []
     for s in a:
         found = None
-        for cell in _cells(s.a):
+        for cell in _cells(s.a, tol):
             for i in index.get(cell, []):
-                if i not in used and same_segment(s, b[i], tol):
+                if i not in used and same_segment(s, b[i], tol, per_coordinate):
                     found = i
                     break
             if found is not None:

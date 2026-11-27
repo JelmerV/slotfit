@@ -21,7 +21,7 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 5. SVG import with its cleaning
 - [x] 6. PDF/AI, LightBurn, STEP/IGES with the topology pass and cache; convert module; `slotfit formats`
 - [x] 7. Detection, unit guess
-- [ ] 8. Adjustment; exporters with layer templates and per-part files; report and compare SVG; `inspect`, `fit`, `new`
+- [x] 8. Adjustment; exporters with layer templates and per-part files; report and compare SVG; `inspect`, `fit`, `new`
 - [ ] 9. Corner styles, matchers, auto; kerf; checks; part chunks and spatial indexes
 - [ ] 10. Blind housings, captive nuts, `slotfit coupon`
 - [ ] 11. Project files: save and load, `--project`, manual tags, corner overrides
@@ -31,11 +31,9 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 
 ## Next
 
-Milestone 8: adjustment (§6.8: edge moves, regeneration, wall squaring, position links, joints and rollback, feature
-overrides by key), exporters with layer templates and per-part files, report.md, compare.svg, render (viewer SVG),
-`slotfit inspect`, `fit`, `new`. Tests: Template oracle (hypothesis), Joints, CLI (those commands). Also pending from
-earlier milestones: the hostile test's viewer-SVG assertion (needs render), and the STEP counting stub through the
-pipeline stage cache.
+Milestone 9: corner styles (dogbone, tbone, fillet, none) with the allowance, the matchers of §4.4 (normalising existing
+reliefs before detection), `corners: auto`; kerf compensation; the checks of §7.8; part chunks with a digest cache and
+the stage cache; spatial indexes. Tests: Reliefs and kerf, Checks, Performance (5 000 and 50 000 segments).
 
 ## Half-finished
 
