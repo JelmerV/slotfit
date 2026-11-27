@@ -20,7 +20,7 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 4. Repair with quality presets and the hand-drawn offer; part building
 - [x] 5. SVG import with its cleaning
 - [x] 6. PDF/AI, LightBurn, STEP/IGES with the topology pass and cache; convert module; `slotfit formats`
-- [ ] 7. Detection, unit guess
+- [x] 7. Detection, unit guess
 - [ ] 8. Adjustment; exporters with layer templates and per-part files; report and compare SVG; `inspect`, `fit`, `new`
 - [ ] 9. Corner styles, matchers, auto; kerf; checks; part chunks and spatial indexes
 - [ ] 10. Blind housings, captive nuts, `slotfit coupon`
@@ -31,10 +31,11 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 
 ## Next
 
-Milestone 7: detection (measures, clustering, groups, the seven detectors, position links, confidence, mates, ids and
-keys) and the unit guess. Tests: Detection, Unit guess, Samples (detection part), detection in Messiness and Hand-drawn,
-the corpus runner with the two samples. Pending at a later milestone: the viewer-SVG assertion of the hostile test (M8,
-when render exists); the full counting-stub test of the STEP pass through the pipeline stage cache (M8).
+Milestone 8: adjustment (§6.8: edge moves, regeneration, wall squaring, position links, joints and rollback, feature
+overrides by key), exporters with layer templates and per-part files, report.md, compare.svg, render (viewer SVG),
+`slotfit inspect`, `fit`, `new`. Tests: Template oracle (hypothesis), Joints, CLI (those commands). Also pending from
+earlier milestones: the hostile test's viewer-SVG assertion (needs render), and the STEP counting stub through the
+pipeline stage cache.
 
 ## Half-finished
 

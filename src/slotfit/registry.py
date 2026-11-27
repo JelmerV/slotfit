@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from importlib.metadata import entry_points
 from typing import Any
 
@@ -50,6 +51,10 @@ class Registry[T]:
     def items(self) -> list[tuple[str, T]]:
         self._load()
         return list(self._items.items())
+
+    def __iter__(self) -> Iterator[str]:
+        self._load()
+        return iter(list(self._items))
 
     def __contains__(self, key: str) -> bool:
         self._load()

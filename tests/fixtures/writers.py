@@ -55,7 +55,7 @@ def _n(v: float) -> str:
     return f"{v:.6f}".rstrip("0").rstrip(".")
 
 
-def svg_bytes(d: Drawing, unit: str = "mm", dpi: float = 96.0, nested: bool = True) -> bytes:
+def svg_bytes(d: Drawing, unit: str = "mm", dpi: float = 96.0, nested: bool = True, declared: str = "") -> bytes:
     """Parts as SVG elements of several kinds (rect, polygon, relative paths, circles) inside nested transforms.
 
     ``unit="mm"``: width/height in mm against a viewBox in mm; ``unit="px"``: no units, numbers in px at ``dpi``.
@@ -70,7 +70,8 @@ def svg_bytes(d: Drawing, unit: str = "mm", dpi: float = 96.0, nested: bool = Tr
     def pt(p: tuple[float, float], dx: float = 0.0, dy: float = 0.0) -> tuple[float, float]:
         return ((p[0] - x0) * k - dx, (y1 - p[1]) * k - dy)
 
-    size = f'width="{_n(w)}mm" height="{_n(h)}mm"' if unit == "mm" else f'width="{_n(w)}" height="{_n(h)}"'
+    suffix = declared if declared else ("mm" if unit == "mm" else "")
+    size = f'width="{_n(w)}{suffix}" height="{_n(h)}{suffix}"'
     out = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" {size} '
