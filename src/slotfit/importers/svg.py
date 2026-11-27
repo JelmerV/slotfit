@@ -11,12 +11,12 @@ import svgelements as se
 
 from slotfit.geom import Arc, Line, Pt, Segment, same_point
 from slotfit.importers.base import ImportFailure, ImportOptions, KindHint, RawDrawing, RawSegment
+from slotfit.importers.curves import flatten_cubic, quadratic_to_cubic
 from slotfit.importers.svgclean import HIDDEN_ATTR, LAYER_ATTR, clean
 from slotfit.model import PassThrough
 
 PPI = 96.0
 CIRCULAR = 1e-9  # relative rx/ry difference below which an elliptical arc is circular
-MAX_BEZIER_DEPTH = 18
 
 
 def _hex(colour: Any) -> str:
@@ -166,46 +166,10 @@ class _Reader:
 
 
 def _flatten_bezier(s: Any, tol: float) -> list[tuple[float, float]]:
-    """Adaptive subdivision until each piece's control points lie within tol of its chord."""
-    pts = [(float(s.start.x), float(s.start.y))]
+    start = (float(s.start.x), float(s.start.y))
+    end = (float(s.end.x), float(s.end.y))
     if isinstance(s, se.QuadraticBezier):
-        p0, q, p3 = pts[0], (float(s.control.x), float(s.control.y)), (float(s.end.x), float(s.end.y))
-        ctrl = [
-            p0,
-            (p0[0] + 2 / 3 * (q[0] - p0[0]), p0[1] + 2 / 3 * (q[1] - p0[1])),
-            (p3[0] + 2 / 3 * (q[0] - p3[0]), p3[1] + 2 / 3 * (q[1] - p3[1])),
-            p3,
-        ]
+        p0, c1, c2, p3 = quadratic_to_cubic(start, (float(s.control.x), float(s.control.y)), end)
     else:
-        ctrl = [
-            pts[0],
-            (float(s.control1.x), float(s.control1.y)),
-            (float(s.control2.x), float(s.control2.y)),
-            (float(s.end.x), float(s.end.y)),
-        ]
-    out: list[tuple[float, float]] = [ctrl[0]]
-    _subdivide(ctrl, tol, out, 0)
-    return out
-
-
-def _subdivide(c: list[tuple[float, float]], tol: float, out: list[tuple[float, float]], depth: int) -> None:
-    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = c
-    dx, dy = x3 - x0, y3 - y0
-    n = math.hypot(dx, dy)
-    if n > 0:
-        d1 = abs((x1 - x0) * dy - (y1 - y0) * dx) / n
-        d2 = abs((x2 - x0) * dy - (y2 - y0) * dx) / n
-    else:
-        d1 = math.hypot(x1 - x0, y1 - y0)
-        d2 = math.hypot(x2 - x0, y2 - y0)
-    if max(d1, d2) * 0.75 <= tol or depth >= MAX_BEZIER_DEPTH:
-        out.append((x3, y3))
-        return
-    m01 = ((x0 + x1) / 2, (y0 + y1) / 2)
-    m12 = ((x1 + x2) / 2, (y1 + y2) / 2)
-    m23 = ((x2 + x3) / 2, (y2 + y3) / 2)
-    m012 = ((m01[0] + m12[0]) / 2, (m01[1] + m12[1]) / 2)
-    m123 = ((m12[0] + m23[0]) / 2, (m12[1] + m23[1]) / 2)
-    mid = ((m012[0] + m123[0]) / 2, (m012[1] + m123[1]) / 2)
-    _subdivide([(x0, y0), m01, m012, mid], tol, out, depth + 1)
-    _subdivide([mid, m123, m23, (x3, y3)], tol, out, depth + 1)
+        p0, c1, c2, p3 = start, (float(s.control1.x), float(s.control1.y)), (float(s.control2.x), float(s.control2.y)), end
+    return flatten_cubic(p0, c1, c2, p3, tol)

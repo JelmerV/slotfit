@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from slotfit.geom import Segment, transform_segment
 from slotfit.model import PassThrough
@@ -96,6 +97,11 @@ class ImportOptions:
     page: int = 1
     curve_tolerance: float = 0.01
     public: bool = False  # online mode: converter formats are unavailable
+    flat_angle: float = 0.5  # [°] STEP/IGES flat-body test
+    flat_distance: float = 0.01  # [mm]
+    part_spacing: float = 5.0  # [mm] STEP/IGES bodies laid flat
+    cache: Any = field(default=None, compare=False)  # a session's cache of STEP records and conversions
+    progress: Callable[[str], None] | None = field(default=None, compare=False)
 
 
 class Importer(Protocol):

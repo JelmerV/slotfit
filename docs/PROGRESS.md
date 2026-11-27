@@ -19,7 +19,7 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 - [x] 3. DXF import, layer rules, depth layers, RawDrawing
 - [x] 4. Repair with quality presets and the hand-drawn offer; part building
 - [x] 5. SVG import with its cleaning
-- [ ] 6. PDF/AI, LightBurn, STEP/IGES with the topology pass and cache; convert module; `slotfit formats`
+- [x] 6. PDF/AI, LightBurn, STEP/IGES with the topology pass and cache; convert module; `slotfit formats`
 - [ ] 7. Detection, unit guess
 - [ ] 8. Adjustment; exporters with layer templates and per-part files; report and compare SVG; `inspect`, `fit`, `new`
 - [ ] 9. Corner styles, matchers, auto; kerf; checks; part chunks and spatial indexes
@@ -31,7 +31,10 @@ System programs for the environment-dependent tests: `apt-get install -y inkscap
 
 ## Next
 
-Milestone 6: PDF/AI, LightBurn, STEP/IGES (topology pass in a process, cache), the convert module, `slotfit formats`. Pending at a later milestone: the viewer-SVG assertion of the hostile test (M8, when render exists).
+Milestone 7: detection (measures, clustering, groups, the seven detectors, position links, confidence, mates, ids and
+keys) and the unit guess. Tests: Detection, Unit guess, Samples (detection part), detection in Messiness and Hand-drawn,
+the corpus runner with the two samples. Pending at a later milestone: the viewer-SVG assertion of the hostile test (M8,
+when render exists); the full counting-stub test of the STEP pass through the pipeline stage cache (M8).
 
 ## Half-finished
 

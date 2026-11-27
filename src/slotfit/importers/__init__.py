@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import PurePath
 
+from slotfit import cache
 from slotfit.importers.base import UNIT_MM, Importer, ImportFailure, ImportOptions, RawDrawing, RawSegment
 from slotfit.registry import Registry
 
@@ -15,9 +17,12 @@ IMPORTERS: Registry[Importer] = Registry("importer", "slotfit.importers")
 
 def _register_builtins() -> None:
     from slotfit.importers.dxf import DxfImporter
+    from slotfit.importers.lightburn import LightBurnImporter
+    from slotfit.importers.pdf import PdfImporter
+    from slotfit.importers.step import StepImporter
     from slotfit.importers.svg import SvgImporter
 
-    builtins: list[Importer] = [DxfImporter(), SvgImporter()]
+    builtins: list[Importer] = [DxfImporter(), SvgImporter(), PdfImporter(), LightBurnImporter(), StepImporter()]
     for imp in builtins:
         IMPORTERS.add(imp.key, imp)
 
@@ -50,7 +55,27 @@ def find_importer(name: str, data: bytes, options: ImportOptions) -> Importer:
 
 
 def read_file(data: bytes, name: str, options: ImportOptions) -> RawDrawing:
-    return find_importer(name, data, options).read(data, name, options)
+    """Read a file with its importer; a converter format is converted (cached per session) and read as SVG/PDF/DXF."""
+    imp = find_importer(name, data, options)
+    target = getattr(imp, "converts_to", "")
+    if not target:
+        return imp.read(data, name, options)
+    session = options.cache if options.cache is not None else cache.DEFAULT
+    identity = str(imp.identity())  # type: ignore[attr-defined]
+    key = f"{hashlib.sha256(data).hexdigest()}|{identity}"
+    converted: bytes | None = session.conversions.get(key)
+    if converted is None:
+        try:
+            converted = imp.convert(data, name, options)  # type: ignore[attr-defined]
+        except Exception as exc:
+            raise ImportFailure(f"{name}: {exc}") from exc
+        session.conversions.put(key, converted)
+    assert converted is not None
+    stem = PurePath(name).stem or "converted"
+    raw = IMPORTERS.get(target).read(converted, f"{stem}.{target}", options)
+    raw.format = imp.key
+    raw.warnings.insert(0, f"converted with {identity}")
+    return raw
 
 
 def apply_units(raw: RawDrawing, units: str, scale: float) -> RawDrawing:

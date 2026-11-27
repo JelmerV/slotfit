@@ -30,6 +30,15 @@ step = ["cadquery-ocp>=7.8; python_version < '3.15'"]
 [project.scripts]
 slotfit = "slotfit.cli:main"
 
+[project.entry-points."slotfit.importers"]
+cdr = "slotfit.convert.importers:CdrImporter"
+wmf = "slotfit.convert.importers:WmfImporter"
+emf = "slotfit.convert.importers:EmfImporter"
+eps = "slotfit.convert.importers:EpsImporter"
+ps = "slotfit.convert.importers:PsImporter"
+ai_legacy = "slotfit.convert.importers:LegacyAiImporter"
+dwg = "slotfit.convert.importers:DwgImporter"
+
 [dependency-groups]
 dev = ["pytest>=8", "hypothesis>=6", "mypy>=1.13", "ruff>=0.8", "types-PyYAML"]
 browser = ["playwright>=1.48"]
