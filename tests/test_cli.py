@@ -29,7 +29,7 @@ def crate(tmp_path: Path) -> Path:
 
 
 def files(folder: Path) -> dict[str, bytes]:
-    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
 
 
 def test_inspect_prints_and_writes_the_report(box: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

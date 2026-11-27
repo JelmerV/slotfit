@@ -56,7 +56,7 @@ def _find_on_windows(key: str) -> str:
         for pattern in WINDOWS_PLACES.get(key, ()):
             hits = sorted(glob.glob(os.path.join(root, pattern)), key=_version_order)
             if hits:
-                return hits[-1]  # the newest installed version
+                return os.path.normpath(hits[-1])  # the newest installed version
     return ""
 
 

@@ -6,6 +6,7 @@
   is replaced instead of failing; inspect reports have the same bytes on every OS; Inkscape runs without `xvfb-run`,
   Ghostscript is found as `gswin64c` and both in their usual places under Program Files; a converter timeout ends the
   whole process tree. CI runs the test suite and the quickstart's commands on Windows.
+- **DXF:** numbers are written to 1e-9, so a file is byte-identical on Windows, Linux and macOS.
 - **Docker:** the CA build secret is readable for apt's unprivileged user, so the full image builds behind a
   TLS-intercepting proxy, and the sources are made readable for the non-root user that runs the server.
 
