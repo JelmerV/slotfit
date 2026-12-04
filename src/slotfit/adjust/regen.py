@@ -7,9 +7,26 @@ rebuilt with radius w/2 between their (moved) walls. Untouched segments and vert
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
-from slotfit.geom import Arc, Contour, Line, Pt, Segment, add, cross, dot, line_intersection, mul, rot90, sub, unit
+from slotfit.geom import (
+    Arc,
+    Contour,
+    Line,
+    Pt,
+    Segment,
+    add,
+    cross,
+    dist,
+    dot,
+    line_circle_intersections,
+    line_intersection,
+    mul,
+    rot90,
+    sub,
+    unit,
+)
 
 PARALLEL_EPS = 1e-12  # |sin| below which two neighbouring lines are parallel
 SAME_VECTOR = 1e-9  # [mm]
@@ -103,9 +120,15 @@ def regenerate(c: Contour, m: ContourMoves, min_segment: float) -> Contour:
                 assert x is not None
                 verts[k] = x
         elif isinstance(a, Arc) and not isinstance(b, Arc):
-            verts[k] = add(a.b, vec[k])
+            if moved[k] or not moved[k1]:
+                verts[k] = add(a.b, vec[k])
+            else:  # a moved line meets an untouched arc: slide along the arc so the line stays parallel
+                verts[k] = _on_arc(a, a.b, lines[k1], [k, k1])
         elif isinstance(b, Arc) and not isinstance(a, Arc):
-            verts[k] = add(b.a, vec[k1])
+            if moved[k1] or not moved[k]:
+                verts[k] = add(b.a, vec[k1])
+            else:
+                verts[k] = _on_arc(b, b.a, lines[k], [k, k1])
         else:  # two arcs: both must translate alike
             if not _same(vec[k], vec[k1]):
                 raise RegenFailure([k, k1], "two neighbouring arcs move differently")
@@ -127,8 +150,29 @@ def regenerate(c: Contour, m: ContourMoves, min_segment: float) -> Contour:
             out.append(new)
         else:
             t = vec[k]
-            out.append(Arc(add(s.a, t), add(s.b, t), add(s.c, t), s.ccw) if t != (0.0, 0.0) else s)
+            if t != (0.0, 0.0):
+                out.append(Arc(add(s.a, t), add(s.b, t), add(s.c, t), s.ccw))
+            elif _same(start, s.a) and _same(end, s.b):
+                out.append(s)
+            else:  # an untouched arc trimmed or extended to a moved neighbour
+                new_arc = Arc(start, end, s.c, s.ccw)
+                if (
+                    new_arc.length < min_segment
+                    or (new_arc.sweep > 0) != (s.sweep > 0)
+                    or (abs(new_arc.sweep) > abs(s.sweep) + math.pi)
+                ):
+                    raise RegenFailure([k], "an arc is shorter than the move")
+                out.append(new_arc)
     return Contour(out, kind=c.kind, depth=c.depth, layer=c.layer)
+
+
+def _on_arc(arc: Arc, old: Pt, line: tuple[Pt, Pt], segments: list[int]) -> Pt:
+    """Where a moved line meets the circle of an untouched arc: the intersection nearest the old vertex."""
+    p, d = line
+    hits = line_circle_intersections(p, d, arc.c, arc.radius)
+    if not hits:
+        raise RegenFailure(segments, "a moved line no longer meets its neighbouring arc")
+    return min(hits, key=lambda x: dist(x, old))
 
 
 def _same(a: Pt, b: Pt) -> bool:
