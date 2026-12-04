@@ -239,3 +239,35 @@ def test_changing_quality_or_detection_tolerances_runs_no_second_topology_pass(m
     proj.import_.part_spacing = 20.0
     analyse(b"ISO-10303-21; plates", "plates.step", proj, cache=session)
     assert calls == [1]
+
+
+def test_slot_walls_meeting_a_curved_edge_move_parallel() -> None:
+    """A slot whose mouth sits on an arc: the walls translate and the arc is trimmed to them, not pivoted."""
+    import math
+
+    centre, r = (50.0, 200.0), 200.0
+
+    def on_circle(x: float) -> tuple[float, float]:
+        return (x, centre[1] - math.sqrt(r * r - (x - centre[0]) ** 2))
+
+    p0, pa, pb, p1 = on_circle(0.0), on_circle(47.0), on_circle(53.0), on_circle(100.0)
+    segs: list[Segment] = [
+        Arc(p0, pa, centre, True),
+        Line(pa, (47.0, 30.0)),
+        Line((47.0, 30.0), (53.0, 30.0)),
+        Line((53.0, 30.0), pb),
+        Arc(pb, p1, centre, True),
+        Line(p1, (100.0, 80.0)),
+        Line((100.0, 80.0), (0.0, 80.0)),
+        Line((0.0, 80.0), p0),
+    ]
+    out = regenerate(Contour(segs), ContourMoves(disp={1: 0.5, 3: 0.5}), 0.001)
+    left, right = out.segs[1], out.segs[3]
+    assert left.a[0] == pytest.approx(46.5) and left.b[0] == pytest.approx(46.5)
+    assert right.a[0] == pytest.approx(53.5) and right.b[0] == pytest.approx(53.5)
+    for arc, end in ((out.segs[0], left.a), (out.segs[4], right.b)):
+        assert isinstance(arc, Arc)
+        assert arc.c == centre
+        assert math.dist(end, centre) == pytest.approx(r)
+    assert out.segs[0].b == left.a and out.segs[4].a == right.b
+    assert out.segs[0].a == p0 and out.segs[4].b == p1
